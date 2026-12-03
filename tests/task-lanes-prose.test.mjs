@@ -84,6 +84,53 @@ test('架构师：「## 读文件」一节——大文件先 Grep 再按段读�
   has(ARCH, t, ['核对一个任务只读实现记录里那一节与那个任务的文件', '读过没改的不重读'])
 })
 
+// ---------------------------------------------------------------------------
+// 五个执行角色与交接包
+// ---------------------------------------------------------------------------
+const IMPLEMENTERS = ['at-backend', 'at-frontend', 'at-ui', 'at-ios', 'at-android'].map((r) => `agents/${r}.md`)
+
+/** 「## 标题」那一节的正文（到下一个二级标题为止，去掉首尾空白）；没有或不止一处回 null。 */
+function sectionBody(text, heading) {
+  const lines = text.split('\n')
+  const at = lines.flatMap((l, i) => (l === heading ? [i] : []))
+  if (at.length !== 1) return null
+  const end = lines.findIndex((l, i) => i > at[0] && l.startsWith('## '))
+  return lines.slice(at[0] + 1, end < 0 ? lines.length : end).join('\n').trim()
+}
+
+const ONE_TASK = [
+  '派发提示里点了任务号的（`description` 以 `T` 加数字开头，提示里有任务计划那一块的原文），这一次只做这一个任务：',
+  '',
+  '- 实现记录里每个任务占一节，标题以任务号开头（例：`## T3：登录接口`），写改了哪些文件、点名的测试与跑测试的命令和输出、和计划不一样的地方与理由；',
+  '  「测试」「被写路径隔离拒绝」照旧写，放在这个任务那一节里。',
+  '- 前面任务的那几节原样留着（整份重写时也是），这一次的写在后面；被派回来修的，在自己那一节下追加「修改」一小节。',
+  '- 回报只写：任务号、状态（完成 / 完成但有顾虑 / 冒泡）、实现记录的 sha、测试一行摘要、要派你的人定的事。冒泡的照旧以「冒泡：」开头。',
+  '  细节在实现记录里，不贴进回报。',
+  '',
+  '派发提示里没有任务号的（升级之前建的一趟），照原来的写法交一份完整的实现记录。',
+].join('\n')
+
+const DEBUG = [
+  '测试没过、行为不对时，先读完整的报错、把它稳定地复现出来、看这一次改了什么，找到根因再改。改之前先写一条会失败的测试把问题钉住，再改到它通过。',
+  '不为了让测试变绿去改测试的断言——测试本身写错了的除外，在实现记录里写明理由。同一个问题改了三次还不过，停下，以「冒泡：」把试过什么、证据是什么报给派你的人：',
+  '多半是计划或接口的问题，不是再改一次能好的。',
+].join('\n')
+
+for (const rel of IMPLEMENTERS) {
+  test(`${rel}：「## 一次一个任务」与「## 出了错怎么查」两节，五份逐字相同，排在「## 红线」之前`, () => {
+    const t = read(rel)
+    assert.equal(sectionBody(t, '## 一次一个任务'), ONE_TASK)
+    assert.equal(sectionBody(t, '## 出了错怎么查'), DEBUG)
+    const red = t.indexOf('\n## 红线\n')
+    assert.ok(red > 0 && t.indexOf('\n## 一次一个任务\n') < red && t.indexOf('\n## 出了错怎么查\n') < red, `${rel}：两节要排在「## 红线」之前`)
+  })
+}
+
+test('交接包：回报只写结论、路径与 sha、冒泡与未决，细节写进产物', () => {
+  const rel = 'skills/at-handoff-package/SKILL.md'
+  has(rel, read(rel), ['回报只写结论、产物路径与 sha、冒泡与未决的事，细节写进产物，不贴进回报'])
+})
+
 test('正文不提 superpowers', () => {
-  for (const rel of [ARCH]) assert.ok(!/superpowers/i.test(read(rel)), `${rel} 提到了 superpowers`)
+  for (const rel of [ARCH, ...IMPLEMENTERS, 'skills/at-handoff-package/SKILL.md']) assert.ok(!/superpowers/i.test(read(rel)), `${rel} 提到了 superpowers`)
 })
