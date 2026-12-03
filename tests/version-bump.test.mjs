@@ -1,5 +1,5 @@
 // 发布纪律的机械判据（M3p，docs/24 §2.3）：推 main 就是发布，每次都要挪 version——
-// 碰插件会加载的东西挪中间一位，只碰散文/文档/测试挪最后一位，任何一位不长到 10。
+// 碰插件会加载的东西挪中间一位，只碰散文/文档/测试挪最后一位，不许往回挪；某一位长到 10 照常放行。
 //
 // docs/19 §9.2 当年裁定「只立纪律、不配判据」，理由是发布在这个仓库里没有机械表征：
 // 放在 node --test 里的判据会在每一个开发中 commit 上红，红了等于没红。它同时写下了改判
@@ -114,10 +114,14 @@ test('只认仓库根下的那几个目录与文件——docs/hooks/、tests/fix
   }
 })
 
-test('任何一位长到 10 → 不通过', () => {
-  const r = judgeVersionBump({ before: '0.7.9', after: '0.7.10', changed: ['README.md'] })
-  assert.equal(r.ok, false)
-  assert.match(r.reason, /10/)
+test('某一位长到 10 照常放行：按数比，不按字符串比', () => {
+  assert.equal(ok({ before: '0.7.9', after: '0.7.10', changed: ['README.md'] }), true)
+  assert.equal(ok({ before: '9.9.3', after: '9.10.0', changed: ['hooks/gate.mjs'] }), true)
+  assert.equal(ok({ before: '9.9.0', after: '10.0.0', changed: ['hooks/gate.mjs'] }), true)
+})
+
+test('按数比才认得出往回挪：9.10.0 → 9.9.9 不通过（按字符串比它是往前）', () => {
+  assert.equal(ok({ before: '9.10.0', after: '9.9.9', changed: ['README.md'] }), false)
 })
 
 test('版本号不是三段纯数字（例如 -wip 后缀）→ 不通过', () => {

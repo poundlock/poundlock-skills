@@ -22,7 +22,7 @@ poundlock：一个 Claude Code 插件，十角色的软件开发团队。新开�
 
 ## 测试
 
-- 在仓库根裸跑 `node --test`，不带路径参数；带路径参数会报出一个假的 `pass 0 / fail 1`。
+- 在仓库根裸跑 `node --test`，不带路径参数：带路径参数时各版本的 Node 行为不一样（Node 22、24 上报一个假的 `pass 0 / fail 1`，Node 26 上照常发现测试），裸跑在各版本上都一样。判据要叫 `*.test.mjs`，裸跑才收得到（`tests/readme-sync.test.mjs` 钉着）。
 - 判据总数以 `node --test` 的实时输出为准，不往文档里抄数字，写下来的数字会漂。
 - `.github/workflows/ci.yml` 在三个系统上跑全部判据；`.github/workflows/min-node.yml` 把门禁子进程换到 `MIN_NODE` 上跑全部判据，Linux 上再用真的 Node 12.17 / 12.22 确认 `boot.mjs` 大声拒绝。
 - 仓库里不要建 `scratchpad/`：它进了 `.gitignore`，但 `node --test` 照样递归收它下面的 `*.test.mjs`。
@@ -33,7 +33,7 @@ poundlock：一个 Claude Code 插件，十角色的软件开发团队。新开�
 
 - 形态是 Claude Code 插件，不部署任何服务、不监听任何端口。**推 `main` 就是发布**：用户在自己的项目目录下经 `claude plugin marketplace add <仓库> --scope local` 与 `claude plugin install poundlock@poundlock --scope local` 安装，`<仓库>` 的写法在 README 的「安装」里，也记在主仓库 `CLAUDE.md` 的「环境」一节。
 - 当前版本以 `.claude-plugin/plugin.json` 的 `version` 为准。
-- **每次推 `main` 都挪 `version`**：只碰散文 / `docs/` / `tests/` 挪最后一位，碰插件会加载的东西挪中间一位，任何一位不长到 `10`。理由：`claude plugin update` 比的是 `version` 字符串，不是 commit。「插件会加载的」清单的单一真源是 `scripts/lib/version-bump.mjs` 的 `PLUGIN_LOADED`。
+- **每次推 `main` 都挪 `version`**：只碰散文 / `docs/` / `tests/` 挪最后一位，碰插件会加载的东西挪中间一位，不许往回挪；某一位长到 `10` 照常（9.9.x 之后是 9.10.0）。理由：`claude plugin update` 比的是 `version` 字符串，不是 commit；本地实测它只看和已装的版本同不同，长到 10 也照常更新（`docs/108`）。「插件会加载的」清单的单一真源是 `scripts/lib/version-bump.mjs` 的 `PLUGIN_LOADED`。
 - 每挪一次，在 `CHANGELOG.md` 最上面加一行「- x.y.z：这一版改了什么」，版本检查核它。
 - CI 在推 main / 向 main 提 PR 时跑 `scripts/check-version-bump.mjs`。main 没开分支保护，所以那是**事后**告警：先推功能分支、等 CI 全绿，再合进 main 推送。推之前本地自查：`node scripts/check-version-bump.mjs origin/main HEAD`。
 - 推 main、判据与版本检查都过了之后，`ci.yml` 的 `tag` 作业跑 `scripts/tag-release.mjs`：每一版的 tag（`v` 加版本号）打在 main 的 first-parent 历史上 `plugin.json` 第一次是它的那个提交，缺的都补上，已有的不挪。同一个作业接着跑 `scripts/github-release.mjs`，给 3.3.1 起缺 GitHub Release 的各版建一条，正文是 `CHANGELOG.md` 那一行；tag 不在远端或指向别处的不建，已有的不动，打 tag 那一步红了也跑；3.3.1 之前的各版不补（`docs/52`）。
