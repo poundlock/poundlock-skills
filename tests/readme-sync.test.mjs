@@ -26,7 +26,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
 import { MIN_MAJOR_MINOR } from './helpers/min-node.mjs'
 import { fileURLToPath } from 'node:url'
 import { toolsDeclarationOf } from './helpers/agent-tools.mjs'
@@ -716,56 +715,44 @@ for (const f of [README_EN, README_ZH]) {
 // 六、Development 那一节的「裸 node --test，不带路径参数」
 // ---------------------------------------------------------------------------
 //
-// 这一条与上面五条不是同一类：它断言的不是仓库里的某份数据，而是**本机上
-// `node --test tests/` 的行为**（「不会发现 tests/ 下的测试文件，只报一个幻影的
-// pass 0 / fail 1」）。仓库里没有第二份可比的拷贝——`docs/11` 记的是另一个事实
-// （裸 `node --test` 从仓库根**递归收集**，所以 `scratchpad/` 也在内），其余同族
-// 的话只活在 `docs/superpowers/plans/` 那几份冻结的计划里，那些是历史记录，不该
-// 被当成真源。
-//
-// 所以这条直接去问那个行为本身：`docs/16` §3.1 的「判据比清单更可核」。
-// 它红的含义很明确——README 那一段的**前提**变了，该改的是那一段，不是这条断言。
-//
-// ⚠️ 递归守卫：万一哪天 `node --test tests/` 真的发现得了测试文件，子进程会把整
-// 套测试（包括本文件）再跑一遍，而本文件会再起一个子进程。环境变量把这条链在第
-// 一层掐断。`docs/16` §3.8 的那条判据（「我造的这个东西会不会进某个判据的输入
-// 集合」）在这里是「我起的这个进程会不会把我自己再起一遍」。
-const SELFTEST_CHILD = 'POUNDLOCK_README_SELFTEST_CHILD'
-const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url))
+// 这一条原来断言的是本机上 `node --test tests/` 的行为（「发现不了 tests/ 下的测试，只报一个幻影的 pass 0 / fail 1」）。
+// 那是随 Node 版本变的事实：Node 22、24 上成立，Node 26 上带路径参数照样发现得了测试，那条断言在 Node 26 上一直红。
+// 带路径参数时怎样，各版本不一样；不随版本变的是另一半——裸 `node --test` 从仓库根按 Node 的默认文件名模式递归收集，
+// 模式里有 `**/*.test.mjs`。所以 README 那句话真正要守的是：tests/ 下每一份判据都叫 `*.test.mjs`，裸跑才一份不漏；
+// 一份判据起了别的名字，裸跑会静默跳过它，没有任何红灯。这条就钉这个，外加 README 两半都还写着「裸跑、不带路径参数」。
+const TESTS_DIR = new URL('./', import.meta.url)
 
-test('Development 那一节的前提今天仍然成立：node --test tests/ 发现不了 tests/ 下的测试', (t) => {
-  if (process.env[SELFTEST_CHILD]) {
-    t.skip('递归守卫：本进程已经是这条断言起的子进程')
-    return
+function mjsUnder(dirUrl) {
+  const out = []
+  for (const ent of readdirSync(dirUrl, { withFileTypes: true })) {
+    if (ent.isDirectory()) out.push(...mjsUnder(new URL(`${ent.name}/`, dirUrl)))
+    else if (ent.name.endsWith('.mjs')) out.push(new URL(ent.name, dirUrl))
   }
-  // ⚠️ `NODE_TEST_CONTEXT` 必须从子进程环境里拿掉：`node --test` 给每个测试文件
-  // 的进程都设着它，而子进程一旦继承到，Node 会判定「在测试文件内部递归调用
-  // run()」，打印一行 warning 之后**跳过收集文件**——那样这条断言量的就不是
-  // `node --test tests/` 的收集行为，而是 Node 的递归保护。
-  //
-  // ⚠️ **这句话的后半截曾经写成「恒绿且毫无意义」，那是假的，已改。** 实测（评审
-  // 复现、本轮再核）：`NODE_TEST_CONTEXT=child node --test tests/` 只打印一行
-  // recursion warning，**一条 pass / fail 行都不打印**，所以下面那两条 `assert.match`
-  // 必然失败——**去掉这个 `delete`，这条判据是红的，不是绿的。**
-  // 「恒绿」是它的**对偶**才会有的毛病：同一个形状下，一条写成「断言输出里**不含**
-  // 某某」的判据会拿着一段 warning 文本判通过。`delete` 本身依然是必需的，
-  // 理由不是「否则恒绿」，是**否则量的是 Node 的递归保护、不是收集行为**——
-  // 红得对不对，和红不红是两件事。
-  const env = { ...process.env, [SELFTEST_CHILD]: '1' }
-  delete env.NODE_TEST_CONTEXT
-  const r = spawnSync(process.execPath, ['--test', 'tests/'], {
-    cwd: REPO_ROOT,
-    encoding: 'utf8',
-    env,
-  })
-  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`
-  const hint =
-    '——README 中英两半的开发一节写着「不要带路径参数——带了会漏掉测试，并报一个假的失败」。' +
-    '这条断言红了说明那个前提变了：去改那两段正文（两半都要改），不要改这条断言。实际输出：\n' +
-    out.split(/\r?\n/).filter(Boolean).slice(-8).join('\n')
-  assert.match(out, /\bpass 0\b/, `node --test tests/ 的 pass 数不再是 0${hint}`)
-  assert.match(out, /\bfail 1\b/, `node --test tests/ 的 fail 数不再是 1${hint}`)
+  return out
+}
+
+test('tests/ 下凡是用 node:test 写判据的文件都叫 *.test.mjs：裸 node --test 才一份不漏', () => {
+  const misnamed = mjsUnder(TESTS_DIR)
+    .filter((u) => !u.pathname.endsWith('.test.mjs'))
+    .filter((u) => /from\s+['"]node:test['"]/.test(readFileSync(u, 'utf8')))
+    .map((u) => fileURLToPath(u))
+  assert.deepEqual(
+    misnamed,
+    [],
+    '这几份文件从 node:test 导入、却不叫 *.test.mjs——裸 `node --test` 按默认模式收集，会静默跳过它们：改名成 *.test.mjs',
+  )
 })
+
+for (const [f, bare, noPath] of [
+  [README_ZH, '直接跑 `node --test`', '不要带路径参数'],
+  [README_EN, 'Run bare `node --test`', 'no path argument'],
+]) {
+  test(`${f} 的开发一节仍然写着从仓库根裸跑 node --test、不带路径参数`, () => {
+    const text = read(f)
+    assert.ok(text.includes(bare), `${f} 不再写「${bare}」`)
+    assert.ok(text.includes(noPath), `${f} 不再写「${noPath}」`)
+  })
+}
 
 // ---------------------------------------------------------------------------
 // 七、`Status:` 那一行 —— 它写的每一条都要有判据钉着

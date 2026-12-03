@@ -2,8 +2,10 @@
 // scripts/check-version-bump.mjs 负责把两个提交的 version 与改动清单喂进来。
 //
 // 纪律原文在 CLAUDE.md「部署」：每次推 main 都挪 version——碰插件会加载的东西挪中间
-// 一位，只碰散文/docs/tests 挪最后一位，任何一位不长到 10。理由：`claude plugin update`
+// 一位，只碰散文/docs/tests 挪最后一位，不许往回挪。理由：`claude plugin update`
 // 比的是 version 字符串，不是 commit；不挪，用户就拿不到这次改动。
+// 某一位长到 10 照常放行：本地实测（docs/108）里版本串只要和已装的不同，`claude plugin update` 就更新，
+// 9.9.0 → 9.10.0、→ 10.0.0 都更新了；往回挪由下面的数值比较拦。
 
 // 「插件会加载的东西」的单一真源。以 / 结尾的是目录前缀，其余是仓库根下的文件。
 // 出处是 docs/19 §9.3 的纪律正文（「插件真正会加载的任何东西」，含 .claude-plugin/ 下两份
@@ -98,9 +100,6 @@ export function judgeVersionBump({ before, after, changed, changelog }) {
   const a = parse(after)
   if (!a) {
     return { ok: false, reason: `version ${JSON.stringify(after)} 不是三段纯数字（x.y.z）。` }
-  }
-  if (a.some((n) => n >= 10)) {
-    return { ok: false, reason: `version ${after} 有一位长到了 10 以上；该进位时进到上一位。` }
   }
   const b = parse(before)
   // 往回挪一律不行，不看改动清单：回滚式 force push 把 main 退回祖先时，三点 diff 的

@@ -68,7 +68,6 @@ function execPathSites() {
 
 // 不是门禁子进程、所以不该走出口的，逐处列出理由。
 const ALLOWED = [
-  { rel: 'readme-sync.test.mjs', has: "'--test'", why: '量的是测试框架本身（node --test tests/ 的行为），不是门禁' },
   { rel: 'version-bump.test.mjs', has: '[CLI,', why: '跑的是 scripts/check-version-bump.mjs，不是门禁' },
   { rel: 'hygiene.test.mjs', has: "['--check',", why: '只做语法检查（node --check），不执行任何门禁代码（第 48 条，M4l）' },
   { rel: 'release.test.mjs', has: '[TAG_CLI,', why: '跑的是 scripts/tag-release.mjs，不是门禁（第 45 条，M4l）' },
@@ -104,7 +103,7 @@ test('自检：扫描认得出折成两行的调用', () => {
 })
 
 test('自检：nodeSpawnSites() 认得出一处真实的写法，也不收变量——扫描不是在空转', () => {
-  assert.ok(nodeSpawnSites().some((s) => s.rel === 'readme-sync.test.mjs'))
+  assert.ok(nodeSpawnSites().some((s) => s.rel === 'version-bump.test.mjs'))
   assert.ok(!nodeSpawnSites().some((s) => s.rel === 'helpers/gate-runner.mjs'), '出口自己用的是变量 node，不该被当成别处')
 })
 
