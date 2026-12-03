@@ -186,6 +186,40 @@ test('at-qa：「## 根因定位」一节——证据、六选一的归属、把
   ])
 })
 
+// ---------------------------------------------------------------------------
+// 项目经理一侧：/poundlock:at 与派工单模板
+// ---------------------------------------------------------------------------
+const AT = 'commands/at.md'
+const DISPATCH = 'templates/04-dispatch.md'
+
+test('/poundlock:at：推进出 S3 之前读任务计划与覆盖表；S4 的分工指向任务计划；S5 读任务表、【任务】是参考', () => {
+  has(AT, read(AT), [
+    '推进出 `S3` 之前也读 `03-arch.md` 的「任务计划」与「覆盖表」两节',
+    '覆盖表有空行（某条完成定义或用户裁决没有守着它的测试，也不属于用户在契约里说过的例外）的，在 `S3` 里同段重派架构师补（不计返工）',
+    '「分工」一节写车道班底与你对任务计划的裁决',
+    '回报时附一张任务表（任务号、车道、机械核对、评审结论、遗留）',
+    '门禁回传的【任务】列出派发与写入和任务计划对不上的地方——它是参考，不是推进的条件',
+  ])
+})
+
+test('/poundlock:at：回退里按根因定位的归属回，同一条根因第二次回来改回 S3', () => {
+  has(AT, read(AT), [
+    '**按根因定位回**',
+    '| 归属 | 回到 | 重做什么 |',
+    '| 某个任务 | `S5` | 只重做那几个任务',
+    '| 接缝、方案 | `S3` |',
+    '| 环境 | 不回退 | 照第 4 节 `env-blocked` 问用户 |',
+    '同一条根因第二次回来',
+    '改回 `S3` 让架构师重看这个任务的设计',
+  ])
+  const t = read(AT)
+  assert.ok(t.indexOf('**按根因定位回**') > t.indexOf('### 回退') && t.indexOf('**按根因定位回**') < t.indexOf('## 4. '), '这一段在「回退」一节里')
+})
+
+test('派工单模板：分工的真源是任务计划，没有任务计划的照表按角色写', () => {
+  has(DISPATCH, read(DISPATCH), ['分工的真源是任务计划', '没有任务计划的（升级之前建的一趟），照下表按角色写'])
+})
+
 test('正文不提 superpowers', () => {
-  for (const rel of [ARCH, ...IMPLEMENTERS, 'skills/at-handoff-package/SKILL.md', QA]) assert.ok(!/superpowers/i.test(read(rel)), `${rel} 提到了 superpowers`)
+  for (const rel of [ARCH, ...IMPLEMENTERS, 'skills/at-handoff-package/SKILL.md', QA, AT, DISPATCH]) assert.ok(!/superpowers/i.test(read(rel)), `${rel} 提到了 superpowers`)
 })
