@@ -1657,6 +1657,18 @@ function reviewDispatchHere(ctx, input, role) {
   }
 }
 
+// 任务计划与车道制：派发行的任务号——实现段里、派给实现段的产者或评审对象的，取 description 开头的任务号；别的派发不记。
+function taskTagOf(ctx, roster, input, role) {
+  try {
+    const impl = implStageId(ctx.stages)
+    if (!impl || ctx.state?.stage !== impl) return null
+    if (!stageRoles(ctx.stages[impl]).includes(role) && !reviewEdgeOf(roster, callerOf(input), role)) return null
+    return taskIdOfDescription(input?.tool_input?.description)
+  } catch {
+    return null
+  }
+}
+
 // 任务计划与车道制：交付快照（delivered.json）记的段。读不出、没有：null。
 function snapshotStageOf(ctx) {
   try {
@@ -1683,7 +1695,9 @@ function taskNoticeOnLeave(ctx, leftStage) {
     const stopsAt = new Map([...log.lastStopLine].map(([id, line]) => [id, line.at]))
     const writesBytes = ctx.artifactBytes(WRITES_FILE)
     const writes = readWrites(writesBytes ? writesBytes.toString('utf8') : null)
-    const { findings } = compareTasks({ plan, dispatches: log.dispatches, stopsAt, writes, implStageId: impl, producers: stageRoles(ctx.stages[impl]) })
+    // Windows、macOS 上路径不分大小写：两边折小写再比（writes.jsonl 记的显示路径保留原样）。
+    const foldCase = process.platform === 'win32' || process.platform === 'darwin'
+    const { findings } = compareTasks({ plan, dispatches: log.dispatches, stopsAt, writes, implStageId: impl, producers: stageRoles(ctx.stages[impl]), foldCase })
     return renderTaskNotice({ status: plan.status, reason: plan.reason, findings })
   } catch (err) {
     process.stderr.write(`poundlock 任务对照：没有算成（${quote(err?.message ?? String(err), { max: 120 })}），这一次只说没核。` + String.fromCharCode(10))
@@ -4678,7 +4692,8 @@ function main() {
             mode: phase === 'launched' ? 'background' : 'foreground',
             callerId: typeof input.agent_id === 'string' && AGENT_ID_RE.test(input.agent_id) ? input.agent_id : null,
             // 任务计划与车道制：实现段里的派发记下 description 开头的任务号（只记不拦，推进出实现段时对照任务计划）。
-            task: ctx.state.stage === implStageId(ctx.stages) ? taskIdOfDescription(input?.tool_input?.description) : null,
+            // 只给实现段的产者与评审对象（经评审边被派的 at-qa）记——项目经理派架构师时 description 里点名的任务号（返工轮）不算这个任务的派发。
+            task: taskTagOf(ctx, rosterNow, input, role),
           }),
           label,
         )

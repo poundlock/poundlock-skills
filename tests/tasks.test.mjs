@@ -248,3 +248,82 @@ test('renderTaskNotice：没有出入、有出入、解析不出三种说法', (
   const un = renderTaskNotice({ status: 'unparsable', reason: '没有任务块' })
   assert.ok(un.includes('这一次没有核'))
 })
+
+// ---- 全分支审查之后补的写法（审查用探针复现过的几种）----
+const BLOCK = (id, extra = []) => [`### ${id}：x`, '- 车道：at-backend', '- 文件：`src/a.ts`', ...extra].join('\n')
+
+test('parsePlan：节标题带中文序号或括号后缀，都认得出', () => {
+  for (const head of ['## 六、任务计划', '## 4. 任务计划（T1–T3）', '## 任务计划 (共两个)']) {
+    const r = parsePlan(`${head}\n\n${BLOCK('T1')}\n`)
+    assert.equal(r.status, 'ok', head)
+    assert.deepEqual([...r.tasks.keys()], ['T1'], head)
+  }
+})
+
+test('parsePlan：节标题是 ###、块标题也是 ### 的，块标题不算结束这一节', () => {
+  const r = parsePlan(`### 任务计划\n\n${BLOCK('T1')}\n\n${BLOCK('T2')}\n\n### 别的一节\n\n${BLOCK('T9')}\n`)
+  assert.equal(r.status, 'ok')
+  assert.deepEqual([...r.tasks.keys()], ['T1', 'T2'])
+})
+
+test('parsePlan：加粗的键（含加粗到冒号）、有序列表的键、反引号里的车道都认', () => {
+  const text = ['## 任务计划', '', '### T1：x', '1. **车道**：`at-backend`', '2. **文件：** `src/a.ts`', '3. 依赖：无', '', '### T2：y', '- **车道：** at-frontend', '- 文件：`web/b.ts`'].join('\n')
+  const r = parsePlan(text)
+  assert.equal(r.status, 'ok')
+  assert.equal(r.tasks.get('T1').lane, 'at-backend')
+  assert.deepEqual(r.tasks.get('T1').files, ['src/a.ts'])
+  assert.equal(r.tasks.get('T2').lane, 'at-frontend')
+})
+
+test('parsePlan：「文件：」留空、下面用缩进的列表列路径的，收下面那几行；留空又什么都没列的判解析不出', () => {
+  const nested = parsePlan(['## 任务计划', '', '### T1：x', '- 车道：at-backend', '- 文件：', '  - `src/a.ts`', '  - `src/b/`', '- 评审：不要'].join('\n'))
+  assert.equal(nested.status, 'ok')
+  assert.deepEqual(nested.tasks.get('T1').files, ['src/a.ts', 'src/b'])
+  assert.equal(nested.tasks.get('T1').review, false)
+  assert.equal(parsePlan(['## 任务计划', '', '### T1：x', '- 车道：at-backend', '- 文件：', '- 评审：不要'].join('\n')).status, 'unparsable')
+})
+
+test('parsePlan：任务块里的围栏代码不算标题、不算键（里面的 # 注释行不结束这一节）', () => {
+  const text = ['## 任务计划', '', '### T1：x', '- 车道：at-backend', '- 文件：`src/a.ts`', '', '```sh', '# 注释', '- 车道：at-ui', '```', '', BLOCK('T2')].join('\n')
+  const r = parsePlan(text)
+  assert.equal(r.status, 'ok')
+  assert.deepEqual([...r.tasks.keys()], ['T1', 'T2'])
+  assert.equal(r.tasks.get('T1').lane, 'at-backend')
+})
+
+test('parsePlan：节里不是任务块的小标题（例如「计划改动」）结束上一个任务，它下面的键不盖掉那个任务', () => {
+  const text = ['## 任务计划', '', BLOCK('T1'), '', '#### 计划改动', '', '- 文件：`src/other.ts`（T1 补了这一份）'].join('\n')
+  const r = parsePlan(text)
+  assert.equal(r.status, 'ok')
+  assert.deepEqual(r.tasks.get('T1').files, ['src/a.ts'])
+})
+
+const CASE_PLAN = '## 任务计划\n\n### T1：a\n- 车道：at-backend\n- 文件：`src/api/login.ts`\n'
+
+test('compareTasks：foldCase 时路径不分大小写比（Windows、macOS 上门禁照这样传）', () => {
+  const run = (foldCase) =>
+    compareTasks({
+      plan: parsePlan(CASE_PLAN), dispatches: [d('a1', 'at-backend', 'T1', 0)], stopsAt: new Map([['a1', at(5)]]),
+      writes: [w('a1', 'Src/Api/Login.ts')], implStageId: 'S5', producers: PRODUCERS, foldCase,
+    }).findings
+  assert.deepEqual(run(true), [])
+  assert.deepEqual(run(false), [{ kind: 'outside-files', task: 'T1', path: 'Src/Api/Login.ts' }])
+})
+
+test('compareTasks：只拿实现段产者的派发算——评审（at-qa）的时间窗不算进车道，派架构师时带的任务号不算派过', () => {
+  const r = cmp({
+    dispatches: [
+      d('a1', 'at-backend', 'T1', 0), d('q1', 'at-qa', 'T1', 6), d('a2', 'at-backend', 'T2', 8), d('x1', 'at-architect', 'T3', 9), d('q2', 'at-qa', 'T9', 9),
+    ],
+    stops: { a1: at(5), q1: at(20), a2: at(15), x1: at(30), q2: at(10) },
+  })
+  assert.deepEqual(r.findings, [{ kind: 'never-dispatched', task: 'T3' }])
+})
+
+test('compareTasks：第一条带任务号的派发之前、没带任务号的派发（升级之前那一轮）不报', () => {
+  const r = cmp({
+    dispatches: [d('o1', 'at-backend', null, 0), d('a1', 'at-backend', 'T1', 10), d('a2', 'at-backend', 'T2', 20), d('a3', 'at-ui', 'T3', 30), d('o2', 'at-backend', null, 40)],
+    stops: { o1: at(5), a1: at(15), a2: at(25), a3: at(35), o2: at(45) },
+  })
+  assert.deepEqual(r.findings, [{ kind: 'no-task-id', role: 'at-backend', agentId: 'o2' }])
+})

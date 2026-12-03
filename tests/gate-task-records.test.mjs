@@ -147,6 +147,23 @@ test('description 开头没有任务号的，派发行没有 task 键；不在�
   })
 })
 
+test('实现段里项目经理派架构师、description 带任务号（例如点名返工的任务）：派发行不记 task——只给实现段的产者与评审对象记', () => {
+  withRun({ dispatches: [] }, (p, dir) => {
+    run(
+      'deliverable',
+      {
+        hook_event_name: 'PostToolUse', tool_name: 'Agent', agent_type: 'poundlock:at-pm', session_id: 's-1', tool_use_id: 'tu-arch',
+        tool_input: { subagent_type: 'poundlock:at-architect', description: 'T3 返工', prompt: 'x' }, tool_response: { status: 'async_launched', agentId: 'a7' },
+      },
+      GATE,
+      p,
+    )
+    const row = dispatchRows(dir).find((r) => r.agent_id === 'a7')
+    assert.ok(row)
+    assert.equal(Object.hasOwn(row, 'task'), false)
+  })
+})
+
 test('完整一趟里子代理写项目文件：落盘之后 writes.jsonl 多一行（v: 1、相对路径、key 不随写法变）', () => {
   withRun({ dispatches: [ARCH, { agent_id: 'a9', role: 'at-backend', caller: 'at-architect' }] }, (p, dir) => {
     assert.equal(denied(land(p, join(p, 'api', 'a.ts'), { role: 'at-backend', agentId: 'a9' })), false)
