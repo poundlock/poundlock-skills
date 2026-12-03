@@ -111,6 +111,8 @@ flowchart TB
 
 实现阶段的角色由架构师分发，项目经理不越级派发；同一阶段的角色并行干活。谁能派谁以 `roster.json` 为准，每一段谁来做、交什么以 `stages.json` 为准。
 
+技术方案里，架构师把实现拆成任务计划：每个任务写清归哪个实现角色、依赖谁、改哪些文件、用哪几条测试证明做完了，你的每条完成标准和裁决都要落到某条测试上。实现时每个实现角色是一条车道，车道之间并行、车道之内按任务一个个做；每个任务做完，架构师当场核对，被别的任务依赖的和高风险的再请测试角色单独评审。测试没过时，测试角色先定位根因，标出是哪个任务（或者两个任务之间的接口、方案、需求）的问题，项目经理只把出问题的那几个任务退回去重做。
+
 实现角色为每一条新行为写自动化测试；测试角色只跑、不写，缺测试判不通过，退回实现阶段补。不写测试只有两种情形：这一次没有新行为，或者你说过不要（在需求原话里，或者之后答复的问题里）。这一趟之前就挂着的用例照样算没过，除非你同样说过它们不算；没说过的，项目经理会问你要不要照现状交付。
 
 交付之后这一趟就收口了：不再回退，也不再派人。接着要改动或修复，用 `/poundlock:at <改动>` 另起一趟（新的契约、新的返工预算）。返工时，测试、验收与交付报告一律重新出，不沿用上一轮的。
@@ -149,12 +151,14 @@ flowchart TB
 └── runs/<run_id>/
     ├── 00-contract.md   契约：你的原话与修订记录
     ├── …                各阶段的产物（实现阶段每个执行角色各一份）
+    ├── 05-review/       实现阶段里任务评审的结论（评审过的任务各一份）
     ├── approvals.jsonl  你批准过的额外返工轮与照现状交付（门禁自己记）
     ├── contract-base.json 门禁记下的契约基线：你的原话，每次改需求时验证段结论的样子
     ├── delivered.json   门禁记下的已交付产物快照
     ├── dispatches.jsonl 门禁记下的派发：谁在哪一段被派出去、拦过它几回
     ├── state.json       这一趟的账本
-    └── user-words.json  这一趟的需求原话（门禁记下，契约第 1 节对着它核）
+    ├── user-words.json  这一趟的需求原话（门禁记下，契约第 1 节对着它核）
+    └── writes.jsonl     门禁记下的子代理写过的项目文件（推进出实现阶段时对照任务计划）
 ```
 
 代码本身写进 `project.json` 分给各角色的目录里。
@@ -345,6 +349,8 @@ flowchart TB
 
 Implementation roles are dispatched by the architect — the project manager does not skip levels — and roles in the same stage work in parallel. Who may dispatch whom is defined in `roster.json`; which role does each stage and what it hands over, in `stages.json`.
 
+In the technical plan, the architect splits implementation into a task plan: each task names its implementation role, what it depends on, the files it changes and the tests that prove it done, and every acceptance criterion and ruling of yours must map to some test. During implementation each implementation role is a lane: lanes run in parallel, and tasks within a lane run one at a time; the architect checks each task as soon as it is done, and tasks that others depend on or that carry risk also get a separate review from the testing role. When tests fail, the testing role traces the root cause and names which task (or which interface between tasks, the plan, or the requirement) is at fault, and the project manager sends only those tasks back for rework.
+
 Implementation roles write automated tests for every new behavior; the testing role runs them but never writes them, and missing tests fail the testing stage and send the run back to implementation. Tests are skipped only when a run adds no new behavior or when you said so — in your original request or in an answer you gave later. Tests that were already failing before the run still count as failures unless you said, the same way, that they do not; otherwise the project manager asks whether to deliver as is.
 
 Once delivered, the run is closed: no more rollbacks and no more dispatches. For further changes or fixes, start a new run with `/poundlock:at <change>` (a new contract and a fresh rework budget). During rework, the test, acceptance and delivery reports are always produced anew rather than carried over from the previous round.
@@ -383,12 +389,14 @@ When rework runs out, only the option 「再返工一轮：回到 <stage>」 is 
 └── runs/<run_id>/
     ├── 00-contract.md   the contract: your words and its revisions
     ├── …                each stage's deliverables (one per implementation role in the implementation stage)
+    ├── 05-review/       task review conclusions from the implementation stage (one per reviewed task)
     ├── approvals.jsonl  extra rework rounds and deliveries as is you approved (recorded by the gates)
     ├── contract-base.json the gates' contract baseline: your words, and the verification conclusions at each requirement change
     ├── delivered.json   the gates' snapshot of delivered artifacts
     ├── dispatches.jsonl the gates' record of dispatches: who was sent out in which stage, and how many times a stop was blocked
     ├── state.json       the run's ledger
-    └── user-words.json  this run's request in your words (recorded by the gates; the contract's first section is checked against it)
+    ├── user-words.json  this run's request in your words (recorded by the gates; the contract's first section is checked against it)
+    └── writes.jsonl     the project files sub-agents wrote (recorded by the gates; checked against the task plan when the implementation stage ends)
 ```
 
 The code itself goes into the directories `project.json` assigns to each role.
