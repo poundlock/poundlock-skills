@@ -1631,6 +1631,32 @@ function recordClaim(ctx, role, input, filePath) {
   }
 }
 
+// 任务计划与车道制：派发者的花名册条目里 can_review_with 有没有这个目标（评审边）。花名册读不出、条目不是对象：没有。
+function reviewEdgeOf(roster, caller, target) {
+  const entry = isPlainObject(roster) && Object.hasOwn(roster, caller) ? roster[caller] : null
+  return isPlainObject(entry) && Array.isArray(entry.can_review_with) && entry.can_review_with.includes(target)
+}
+
+// 任务计划与车道制：这次派发走评审边、而这一趟正在实现段且没收口——派发白名单只在这时认评审边。读不出运行上下文：不认（这条边升级之前本来就没有）。
+function reviewEdgeOpen(input, roster) {
+  try {
+    if (!reviewEdgeOf(roster, callerOf(input), stripPluginPrefix(input?.tool_input?.subagent_type))) return false
+    const ctx = runCtxFor(input)
+    return Boolean(ctx.ok && closedAt(ctx.state) === null && ctx.state?.stage === implStageId(ctx.stages))
+  } catch {
+    return false
+  }
+}
+
+// 任务计划与车道制：刚返回的 role 是派发者经评审边在实现段派的（架构师派 at-qa 做任务评审）——H5a 那一格「不是当前阶段的执行者」不发：它本来就不交这一段的产物。
+function reviewDispatchHere(ctx, input, role) {
+  try {
+    return reviewEdgeOf(loadRoster(), callerOf(input), role) && ctx.state?.stage === implStageId(ctx.stages)
+  } catch {
+    return false
+  }
+}
+
 // 任务计划与车道制：交付快照（delivered.json）记的段。读不出、没有：null。
 function snapshotStageOf(ctx) {
   try {
@@ -2618,7 +2644,7 @@ function main() {
   if (CHECK === 'delegation') {
     outsiderGate(spec, input)
     const { roster, tweak } = delegationRoster(input)
-    let result = decideDelegation(input, roster)
+    let result = decideDelegation(input, roster, { reviewOk: reviewEdgeOpen(input, roster) })
     // 单个微调：换了花名册之后被拒的（项目经理派产品、架构、测试、验收），decideDelegation 会照新花名册说「没有哪个角色能派它」——那是假话。
     // 换成实话：微调只派开发角色，要那些改走完整的一趟。派 at-pm 的拒绝有它自己的说法，不换。
     const target = stripPluginPrefix(input?.tool_input?.subagent_type)
@@ -4824,7 +4850,7 @@ function main() {
         }
       }
       // M4a 复核（REAL-1）：已收口的 run 上整格不发——H6 冻结了 stage，「停在旧阶段」不可能是成因，「记一次回退」也走不通。账本比对照发。
-      if (CHECK === 'deliverable' && r.skipped === 'role-not-in-stage' && (!coordinator || stageDone) && closedAt(ctx.state) === null) {
+      if (CHECK === 'deliverable' && r.skipped === 'role-not-in-stage' && (!coordinator || stageDone) && closedAt(ctx.state) === null && !reviewDispatchHere(ctx, input, role)) {
         const stageLabel = quote(ctx.state?.stage)
         // M4d 复核：后台派发启动那一刻它还没返回，说「刚派出去的」。
         const justNow = phase === 'launched' ? '刚派出去的' : '刚返回的'

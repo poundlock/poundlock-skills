@@ -31,6 +31,7 @@ test('常量：任务号、架构方案的文件名、评审文件的路径', ()
   assert.ok(!TASK_ID_RE.test('T0') && !TASK_ID_RE.test('T03') && !TASK_ID_RE.test('T1000'))
   assert.equal(ARCH_DOC, '03-arch.md')
   assert.ok(REVIEW_PATH_RE.test('05-review/T3.md'))
+  assert.ok(REVIEW_PATH_RE.test('05-review/t3.md'), '折成小写之后的写法也认（Windows、macOS 上 norm() 会折小写）')
   assert.ok(!REVIEW_PATH_RE.test('05-review/x.md') && !REVIEW_PATH_RE.test('05-review/T3.md.bak') && !REVIEW_PATH_RE.test('a/05-review/T3.md'))
 })
 

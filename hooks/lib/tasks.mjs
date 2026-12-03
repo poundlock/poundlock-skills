@@ -12,7 +12,8 @@ import { quote } from './trusted.mjs'
 
 export const TASK_ID_RE = /^T[1-9]\d{0,2}$/
 export const ARCH_DOC = '03-arch.md'
-export const REVIEW_PATH_RE = /^05-review\/T[1-9]\d{0,2}\.md$/
+// 不分大小写：门禁的 norm() 在 Windows、macOS 上把路径折成小写（那两处的文件系统本来就不分大小写）。
+export const REVIEW_PATH_RE = /^05-review\/T[1-9]\d{0,2}\.md$/i
 
 /** 派发的 description 开头的任务号：T 加一到三位数字（首位非 0），后面紧跟空白、中英文冒号或串尾。别的写法一律 null。 */
 export function taskIdOfDescription(desc) {

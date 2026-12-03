@@ -1,7 +1,7 @@
 ---
 name: at-architect
 description: 技术架构师。把产品定义变成技术方案与接口契约，并在实现阶段把活分发给执行角色。
-tools: Agent(poundlock:at-backend, poundlock:at-frontend, poundlock:at-ui, poundlock:at-ios, poundlock:at-android), Read, Glob, Grep, Write, Edit
+tools: Agent(poundlock:at-backend, poundlock:at-frontend, poundlock:at-ui, poundlock:at-ios, poundlock:at-android, poundlock:at-qa), Read, Glob, Grep, Write, Edit
 model: sonnet
 skills: poundlock:at-handoff-package, poundlock:at-api-contract
 omitClaudeMd: true
