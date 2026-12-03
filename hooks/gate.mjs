@@ -52,7 +52,7 @@ import {
 } from './lib/completion.mjs'
 import { mayWaive, dispatchedIn, wholeStageTrimmed, trimmedAt } from './lib/advance.mjs'
 import { SUBAGENT_STOP_RETRY_NOTE } from './lib/retry-budget.mjs'
-import { APPROVALS_FILE, CLAIMS_FILE, DELIVERED_FILE, DISPATCHES_FILE, GATE_FILES, OWNER_FILE, PM_SESSIONS_FILE, isControlFile, isGateFile, leafName, mayBeGateFile, mayBeStateFile } from './lib/control-files.mjs'
+import { APPROVALS_FILE, CLAIMS_FILE, DELIVERED_FILE, DISPATCHES_FILE, GATE_FILES, OWNER_FILE, PM_SESSIONS_FILE, WRITES_FILE, isControlFile, isGateFile, leafName, mayBeGateFile, mayBeStateFile } from './lib/control-files.mjs'
 import { blocksMe, mentionsRunId, ownerDenyReason, ownerDispatchBlock, ownerRecord, ownerWriteBlock, readOwner, sessionNotice, takeoverAnswer, takeoverNotice } from './lib/owner.mjs'
 import {
   CONTRACT_BASE_FILE,
@@ -85,7 +85,8 @@ import { validateProject } from './lib/project.mjs'
 import { compareArtifacts } from './lib/artifact-drift.mjs'
 import { decideCoverage } from './lib/coverage.mjs'
 import { exoticPath, norm, underDir } from './lib/path-norm.mjs'
-import { isPlainObject, isStageChain, isVerifyStage, participantsOf, isRolePatternStage, expandProduces, productsOfStage, stageRoles, producerOfName, verifyStageOf } from './lib/stages.mjs'
+import { isPlainObject, isStageChain, isVerifyStage, participantsOf, isRolePatternStage, expandProduces, productsOfStage, stageRoles, producerOfName, verifyStageOf, implStageId } from './lib/stages.mjs'
+import { taskIdOfDescription, writeLine } from './lib/tasks.mjs'
 import { inline, quote } from './lib/trusted.mjs'
 import { installTrace } from './lib/trace.mjs'
 import { OUTSIDER_CHECKS, blockedToolReason, compactOf, identityNotice, markOf, marksText, needsReread, outsiderReason, roleFileNote, outsiderVerdict, readMarks, standingOf, unjudgedNote, withMark, withReread } from './lib/pm-session.mjs'
@@ -1630,6 +1631,25 @@ function recordClaim(ctx, role, input, filePath) {
   }
 }
 
+// 任务计划与车道制（hooks/lib/tasks.mjs）：完整一趟（不是微调）、没收口，子代理写项目文件落盘之后往 writes.jsonl 追加一行——不读后判，一行一次写入。
+// 推进出实现段时账本拿它对照任务计划，只报不拦。写不进只留痕。
+function recordWrite(ctx, role, input, filePath) {
+  let target = null
+  try {
+    target = claimCheckOf(ctx, role, input, filePath)
+    if (!target || closedAt(ctx.state) !== null || isTweakRun({ state: ctx.state, words: quietWords(ctx.runDir) })) return
+    appendFileSync(
+      join(ctx.runDir, WRITES_FILE),
+      writeLine({ at: new Date().toISOString(), agentId: input.agent_id, role, key: target.key, path: target.path }) + String.fromCharCode(10),
+    )
+  } catch (err) {
+    process.stderr.write(
+      `poundlock 写入记录：没有记下${target ? ` ${inline(target.path)}` : ''}（${quote(err?.message ?? String(err), { max: 120 })}），推进出实现段时这一笔对照不到。` +
+        String.fromCharCode(10),
+    )
+  }
+}
+
 // 一趟只归一个会话：主线程这次写的是什么——
 //   - current-run：{ kind: 'pointer' }。两路都认：规范化之后的路径就是它（经链接、8.3 短名写进去的），或者叶名是它、所在目录就是
 //     .poundlock（剥掉流后缀、结尾的点与空格：那些写法在 Windows 上落到的正是指针）。改成指向哪一趟不看（ownerWriteBlock 只判切走）；
@@ -2134,6 +2154,8 @@ function gateFileReason(checked, exotic) {
           : leafIs(OWNER_FILE)
             ? '这是门禁记下的这一趟归哪个会话（建它的那个会话，或者用户经「在这个会话接手」接过去的那个会话），不用、也不许改；要换会话，照 ' +
               '/poundlock:at-resume 第 1 节「别的会话的一趟」问用户。'
+          : leafIs(WRITES_FILE)
+            ? '这是门禁记下的这一趟里子代理写过哪些项目文件（每次写入落盘之后记），推进出实现段时拿它对照任务计划，不用、也不许改。'
           : leafIs(PM_SESSIONS_FILE)
             ? '这是门禁记的项目经理会话记号（用户在哪个会话里敲过团队命令，哪个会话就是项目经理会话），不用、也不许改。它读不出来或者少了哪个会话，' +
               '请用户在要当项目经理的会话里敲一条团队命令（比如 /poundlock:at-resume），门禁会记上这个会话，坏了的文件会被重建。'
@@ -3348,6 +3370,8 @@ function main() {
     const ctx = runCtxFor(input)
     // 并行微调：子代理第一次写一个项目文件，记进它那一趟微调的认领（hooks/lib/claims.mjs）。
     if (ctx.ok) recordClaim(ctx, callerOf(input), input, filePath)
+    // 任务计划与车道制：完整一趟里子代理写项目文件，落盘之后记进 writes.jsonl（只记不拦）。
+    if (ctx.ok) recordWrite(ctx, callerOf(input), input, filePath)
     if (!ctx.ok) {
       // ⚠️ 这里**不能**无条件 fail open（M1b 终审 C1）。
       //
@@ -4586,6 +4610,8 @@ function main() {
             caller: callerOf(input),
             mode: phase === 'launched' ? 'background' : 'foreground',
             callerId: typeof input.agent_id === 'string' && AGENT_ID_RE.test(input.agent_id) ? input.agent_id : null,
+            // 任务计划与车道制：实现段里的派发记下 description 开头的任务号（只记不拦，推进出实现段时对照任务计划）。
+            task: ctx.state.stage === implStageId(ctx.stages) ? taskIdOfDescription(input?.tool_input?.description) : null,
           }),
           label,
         )

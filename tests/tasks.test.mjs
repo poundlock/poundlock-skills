@@ -15,6 +15,7 @@ import {
   renderTaskNotice,
 } from '../hooks/lib/tasks.mjs'
 import { implStageId } from '../hooks/lib/stages.mjs'
+import { dispatchLine } from '../hooks/lib/completion.mjs'
 
 const STAGES = JSON.parse(readFileSync(new URL('../stages.json', import.meta.url), 'utf8'))
 const PRODUCERS = ['at-backend', 'at-frontend', 'at-ui', 'at-ios', 'at-android']
@@ -108,6 +109,15 @@ test('parsePlan：有这一节却没有任务块、任务号重复、没撤销�
   assert.equal(parsePlan('## 任务计划\n\n### T1：a\n- 文件：无\n').status, 'unparsable')
   assert.equal(parsePlan('## 任务计划\n\n### T1：a\n- 车道：at-backend\n').status, 'unparsable')
   assert.equal(typeof parsePlan('## 任务计划\n').reason, 'string')
+})
+
+test('dispatchLine 的 task 键：合规的任务号才写（T12 写、T03 与非字符串不写），缺省时与旧行同形', () => {
+  const base = { at: 't', agentId: 'a1', toolUseId: null, role: 'at-backend', stage: 'S5', caller: 'at-architect', callerId: null, mode: 'background' }
+  assert.equal(JSON.parse(dispatchLine({ ...base, task: 'T12' })).task, 'T12')
+  for (const task of ['T03', 'T1000', 'x', 12, null, undefined]) {
+    assert.equal(Object.hasOwn(JSON.parse(dispatchLine({ ...base, task })), 'task'), false, String(task))
+  }
+  assert.equal(dispatchLine(base), JSON.stringify({ kind: 'dispatch', at: 't', agent_id: 'a1', tool_use_id: null, role: 'at-backend', stage: 'S5', caller: 'at-architect', caller_id: null, mode: 'background' }))
 })
 
 test('writeLine 写的行 readWrites 认得；坏行、缺字段、agent_id 不合法的跳过', () => {
