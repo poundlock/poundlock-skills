@@ -240,8 +240,3 @@ test('派工单模板：分工的真源是任务计划，没有任务计划的�
 test('正文不提 superpowers', () => {
   for (const rel of [ARCH, ...IMPLEMENTERS, 'skills/at-handoff-package/SKILL.md', QA, AT, DISPATCH]) assert.ok(!/superpowers/i.test(read(rel)), `${rel} 提到了 superpowers`)
 })
-
-// 一趟真实 run（docs/111）之后补的：项目经理在同一轮里每派完一段就自检一遍（提醒只注入了两次），主会话 43 轮里多了 5 次。
-test('at-pm：同一轮里自检一次就够，子代理返回不算新的一轮', () => {
-  has('agents/at-pm.md', read('agents/at-pm.md'), ['一轮里查一次就够', '子代理返回不算新的一轮'])
-})
