@@ -714,6 +714,20 @@ const SCENARIOS = [
     anchor: (all, P) => reached(all, P) && all.includes('poundlock 认领'),
   },
   {
+    // 任务计划与车道制：推进出实现段时的【任务】列出任务写了计划外的哪个文件——那个路径来自 writes.jsonl（Bash 写得进），过 quote。
+    name: '【任务】里写入记录的路径（推进出实现段时的账本）',
+    disk: true,
+    state: (s) => ({ ...s, stage: 'S6', history: [...s.history, { stage: 'S6', at: 't' }] }),
+    runFiles: {
+      '03-arch.md': () => '# 方案\n\n## 任务计划\n\n### T1：接口\n- 车道：at-backend\n- 文件：`api/login.ts`\n',
+      'delivered.json': () => JSON.stringify({ stage: 'S5', products: {} }),
+      [DISPATCHES]: () => JSON.stringify({ kind: 'dispatch', at: 't', agent_id: 'a1', tool_use_id: null, role: 'at-backend', stage: 'S5', caller: 'at-architect', caller_id: null, mode: 'background', task: 'T1' }) + '\n',
+      'writes.jsonl': (P) => JSON.stringify({ kind: 'write', v: 1, at: 't', agent_id: 'a1', role: 'at-backend', key: P, path: P }) + '\n',
+    },
+    calls: ({ run }) => [['ledger', posted('poundlock:at-pm', join(run, 'state.json'))]],
+    anchor: (all, P) => reached(all, P) && all.includes('【任务】'),
+  },
+  {
     // docs/95：同一个入口的另一个来源——用户批准的需求稿（批准记录器把 AskUserQuestion 的题面记进同一份 user-words.json，source 是 ask）。对不上时
     // 换一种说法（「对不上用户批准的需求稿」），引的照旧过 quote。
     name: '原话记录里用户批准的需求稿与契约第 1 节的行（【契约】、【阶段】补句、H6 推进出第一段的拒绝理由）',

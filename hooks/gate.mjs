@@ -86,7 +86,7 @@ import { compareArtifacts } from './lib/artifact-drift.mjs'
 import { decideCoverage } from './lib/coverage.mjs'
 import { exoticPath, norm, underDir } from './lib/path-norm.mjs'
 import { isPlainObject, isStageChain, isVerifyStage, participantsOf, isRolePatternStage, expandProduces, productsOfStage, stageRoles, producerOfName, verifyStageOf, implStageId } from './lib/stages.mjs'
-import { taskIdOfDescription, writeLine } from './lib/tasks.mjs'
+import { ARCH_DOC, taskIdOfDescription, writeLine, parsePlan, readWrites, compareTasks, renderTaskNotice } from './lib/tasks.mjs'
 import { inline, quote } from './lib/trusted.mjs'
 import { installTrace } from './lib/trace.mjs'
 import { OUTSIDER_CHECKS, blockedToolReason, compactOf, identityNotice, markOf, marksText, needsReread, outsiderReason, roleFileNote, outsiderVerdict, readMarks, standingOf, unjudgedNote, withMark, withReread } from './lib/pm-session.mjs'
@@ -1628,6 +1628,40 @@ function recordClaim(ctx, role, input, filePath) {
     })
   } catch (err) {
     process.stderr.write(`poundlock 认领：没有记下 ${inline(claim.path)}（${quote(err?.message ?? String(err), { max: 120 })}），这一趟下一次写它时再记。\n`)
+  }
+}
+
+// 任务计划与车道制：交付快照（delivered.json）记的段。读不出、没有：null。
+function snapshotStageOf(ctx) {
+  try {
+    return readSnapshot(ctx.artifactBytes(DELIVERED_FILE)).stage
+  } catch {
+    return null
+  }
+}
+
+// 任务计划与车道制（hooks/lib/tasks.mjs）：leftStage 是这一次写 state.json 之前交付快照记的段。它是实现段、这一次写进去的段在链上晚于它、这一趟没收口——
+// 这一次就是推进出实现段：读 03-arch.md 的任务计划，没有「任务计划」一节的不说话（升级之前建的一趟，或者项目经理推进出 S3 之前就该拦下的漏写）；
+// 有的拿派发记录与写入记录对照，回【任务】。只报不拦：账本在 PostToolUse 上，本来就拦不了；读不出、算不出只说一句没核。
+function taskNoticeOnLeave(ctx, leftStage) {
+  try {
+    const impl = implStageId(ctx.stages)
+    if (!impl || leftStage !== impl || closedAt(ctx.state) !== null) return null
+    const ids = Object.keys(ctx.stages)
+    if (ids.indexOf(ctx.state?.stage) <= ids.indexOf(impl)) return null
+    const archBytes = ctx.artifactBytes(ARCH_DOC)
+    const plan = parsePlan(archBytes ? archBytes.toString('utf8') : null)
+    if (plan.status === 'absent') return null
+    const logBytes = ctx.artifactBytes(DISPATCHES_FILE)
+    const log = readDispatchLog(logBytes ? logBytes.toString('utf8') : null)
+    const stopsAt = new Map([...log.lastStopLine].map(([id, line]) => [id, line.at]))
+    const writesBytes = ctx.artifactBytes(WRITES_FILE)
+    const writes = readWrites(writesBytes ? writesBytes.toString('utf8') : null)
+    const { findings } = compareTasks({ plan, dispatches: log.dispatches, stopsAt, writes, implStageId: impl, producers: stageRoles(ctx.stages[impl]) })
+    return renderTaskNotice({ status: plan.status, reason: plan.reason, findings })
+  } catch (err) {
+    process.stderr.write(`poundlock 任务对照：没有算成（${quote(err?.message ?? String(err), { max: 120 })}），这一次只说没核。` + String.fromCharCode(10))
+    return '【任务】这一次没有核：门禁读不出任务计划、派发记录或写入记录。'
   }
 }
 
@@ -3628,6 +3662,8 @@ function main() {
     // M3z：交付快照。PM 写 state.json、而 stage 变了之后照磁盘拍：早于当前段的各段产物记 sha（hooks/lib/redo.mjs 的 deliveredSnapshot）。
     // H2、H3 拿它分辨「交过」——不依赖 PM 把 sha 记进 artifacts（那条回传只发给写者，第 28 条）。写不进、读不出都只是少拦，
     // 留一行痕。内容没变就不写。
+    // 任务计划与车道制：交付快照记的段要在它被重拍之前读——它与这一次写进去的段不同，这一次写入就是离开了那一段（推进出实现段时回传【任务】）。
+    const leftStage = kind === 'state' ? snapshotStageOf(ctx) : null
     if (kind === 'state') writeDeliveredSnapshot(ctx)
     // M4j（docs/45）：契约基线——推进出第一段之后第一次见到 state.json 时记下（contract-base.mjs）；写契约之后按它说【契约】。
     const contractBaseLines = kind === 'state' ? ensureContractBase(ctx) : kind === 'contract' ? contractBaseNotices(ctx) : []
@@ -3860,6 +3896,11 @@ function main() {
       dispatched: dispatchedNow,
       tweak: modeOf(ctx.state) === TWEAK_MODE,
     })
+    // 任务计划与车道制：推进出实现段的那一次，对照任务计划、派发记录与写入记录（只报不拦，见 taskNoticeOnLeave）。
+    if (kind === 'state') {
+      const taskNotice = taskNoticeOnLeave(ctx, leftStage)
+      if (taskNotice) notices.push(taskNotice)
+    }
     // M4u（docs/56）：这一趟已经收口时，列出门禁没见停下的派发（不拦，见 inflightHere）。
     if (kind === 'state' && closedAt(ctx.state) !== null) {
       const inflight = closingInflightNotice(inflightHere(ctx))
