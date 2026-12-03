@@ -131,6 +131,61 @@ test('交接包：回报只写结论、路径与 sha、冒泡与未决，细节�
   has(rel, read(rel), ['回报只写结论、产物路径与 sha、冒泡与未决的事，细节写进产物，不贴进回报'])
 })
 
+// ---------------------------------------------------------------------------
+// at-qa
+// ---------------------------------------------------------------------------
+const QA = 'agents/at-qa.md'
+
+test('at-qa：「你在哪一段」指向任务评审，那时只写评审文件、不核 S5 交齐', () => {
+  has(QA, sectionBody(read(QA), '## 你在哪一段') ?? '', [
+    '**实现段里被派去做任务评审的**',
+    '只写 `05-review/<任务号>.md`，不写 `06-test.md`',
+    '「你开工前先自己确认 `S5` 交齐了」那一节不适用',
+  ])
+})
+
+test('at-qa：「实现段里的任务评审（只读）」一节——只读命令、范围、跑一次测试、三类三档、评审文件第一行、复审、唯一的例外', () => {
+  const t = read(QA)
+  const sec = sectionBody(t, '## 实现段里的任务评审（只读）')
+  assert.ok(sec, `${QA} 缺「## 实现段里的任务评审（只读）」一节`)
+  assert.ok(t.indexOf('## 实现段里的任务评审（只读）') < t.indexOf('## 审这一趟的改动（只读）'), '任务评审一节排在审这一趟的改动之前')
+  has(QA, sec, [
+    '范围限这个任务的「文件」',
+    '跑一次这个任务的测试命令',
+    '漏做、多做、做歪',
+    '「必须修」「应当修」「可不修」',
+    '写 `05-review/<任务号>.md`',
+    '第一个非空行写「结论：通过」或「结论：要修」——有「必须修」就是「结论：要修」',
+    '复审时整份重写，保留上一轮的意见与这一轮对每一条的判定（已修 / 没修）',
+    '这是「只写自己那份 `06-test.md`」的唯一例外',
+    '任务评审不写 `06-test.md`，不改实现代码',
+  ])
+  const subs = [...sec.matchAll(/git\b[^`]*?\b(diff|status|show|log|add|commit|checkout|reset|stash|restore|switch|push|merge|rebase|tag|rm|mv|clean)\b/g)].map((m) => m[1])
+  for (const s of subs) assert.ok(['diff', 'status', 'show', 'log'].includes(s), `任务评审一节里出现了 git ${s}`)
+})
+
+test('at-qa：审查按任务分条，接缝写成「接缝 T<a>↔T<b>」', () => {
+  has(QA, sectionBody(read(QA), '## 审这一趟的改动（只读）') ?? '', ['每条问题前面标任务号', '标「接缝 T<a>↔T<b>」', '没有任务计划的一趟照原来写'])
+})
+
+test('at-qa：「## 根因定位」一节——证据、六选一的归属、把握、接缝与测试本身怎么归、只查不修', () => {
+  const t = read(QA)
+  const sec = sectionBody(t, '## 根因定位')
+  assert.ok(sec, `${QA} 缺「## 根因定位」一节`)
+  assert.ok(t.indexOf('\n## 根因定位\n') < t.indexOf('\n## 红线\n'), '根因定位一节排在红线之前')
+  has(QA, sec, [
+    '在 `06-test.md` 里写一节「## 根因定位」',
+    '某个任务（写任务号）、接缝、方案、需求、测试本身、环境，六选一',
+    '契约写清楚了的接缝，偏离契约的那一边就是归属',
+    '契约没写清、两边各有道理的，归方案',
+    '测试本身写错了的，归写那条测试的任务',
+    '确定 / 推测',
+    '不猜',
+    '只查不修',
+    '这一节不改第一行',
+  ])
+})
+
 test('正文不提 superpowers', () => {
-  for (const rel of [ARCH, ...IMPLEMENTERS, 'skills/at-handoff-package/SKILL.md']) assert.ok(!/superpowers/i.test(read(rel)), `${rel} 提到了 superpowers`)
+  for (const rel of [ARCH, ...IMPLEMENTERS, 'skills/at-handoff-package/SKILL.md', QA]) assert.ok(!/superpowers/i.test(read(rel)), `${rel} 提到了 superpowers`)
 })
