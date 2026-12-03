@@ -86,7 +86,7 @@ export function isValidRoster(roster) {
  * 主线程的 tools: Agent(...) 白名单只声明整个会话可见的 agent 宇宙，
  * 且被所有子孙代理继承；它表达不了「谁能派给谁」这条边，边的约束全部由这里的花名册承担。
  */
-export function decideDelegation(input, roster) {
+export function decideDelegation(input, roster, { reviewOk = false } = {}) {
   // 花名册本身的形状校验。门禁坏掉的方式不止「抛异常」一种——
   // 一个语法合法但语义空的花名册（{}、[]、null）同样是坏掉，而且更难发现：
   // 它会让每一条「查不到条目」的判断都走「未登记调用者放行」，整个门禁静默失效。
@@ -161,7 +161,15 @@ export function decideDelegation(input, roster) {
     )
   }
 
-  if (allowed.includes(target)) {
+  // 任务计划与车道制（docs/109）：评审边——花名册条目里单独的 can_review_with（架构师派 at-qa 做任务评审）。它不进派发边，所以按派发边算的触达
+  // （hasWorkIn、按派发者选段、reach.json）一处不变；只在实现段认（reviewOk 由 gate.mjs 照运行上下文算，读不出时为假）。
+  const reviewWith = Array.isArray(entry.can_review_with) ? entry.can_review_with : []
+  const viaReview = !allowed.includes(target) && reviewWith.includes(target)
+  if (viaReview && !reviewOk) {
+    return deny(`${actor}派 ${target} 只用于实现段里的任务评审：现在不是实现段，或者读不出这一趟在哪一段。`)
+  }
+
+  if (allowed.includes(target) || viaReview) {
     // M3p（docs/24 §2.1）：isolation 把子代理搬进另一份检出（'worktree'）或另一台机器
     // （'remote'）。团队的全部判据都建立在「所有角色共用一棵工作树、一个 .poundlock」上——
     // 隔离出去的子代理那边要么找不到 run、门禁整体 fail open，要么写回的路径被判成无人

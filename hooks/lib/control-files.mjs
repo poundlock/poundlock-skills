@@ -96,7 +96,9 @@ export function mayBeStateFile(filePath) {
 //     批准记录器改。改得了它，别的会话就能悄悄接过一趟正在跑的 run。
 //   - runs/*/claims.jsonl（并行微调，hooks/lib/claims.mjs）：这一趟微调认领了哪些项目文件——子代理第一次写一个项目文件时账本记。改得了它，
 //     一趟微调就能悄悄放掉认领、让另一趟覆盖它正在改的文件。
-export const GATE_FILES = ['runs/*/approvals.jsonl', 'runs/*/claims.jsonl', 'runs/*/contract-base.json', 'runs/*/delivered.json', 'runs/*/dispatches.jsonl', 'runs/*/owner.json', 'runs/*/user-words.json']
+//   - runs/*/writes.jsonl（任务计划与车道制，hooks/lib/tasks.mjs）：完整一趟里子代理写过哪些项目文件——落盘之后账本记。推进出实现段时拿它对照任务计划，
+//     只报不拦；改得了它，【任务】就会报错人、漏报越界（只是说错，不放行任何东西）。
+export const GATE_FILES = ['runs/*/approvals.jsonl', 'runs/*/claims.jsonl', 'runs/*/contract-base.json', 'runs/*/delivered.json', 'runs/*/dispatches.jsonl', 'runs/*/owner.json', 'runs/*/user-words.json', 'runs/*/writes.jsonl']
 // pm-sessions.json（hooks/lib/pm-session.mjs）：哪些会话是项目经理会话——用户敲团队命令时记录器记。改得了它，一个普通会话就能自己变成项目经理。
 export const PM_SESSIONS_FILE = 'pm-sessions.json'
 export const PROJECT_GATE_FILES = ['user-words.json', PM_SESSIONS_FILE]
@@ -107,6 +109,7 @@ export const DISPATCHES_FILE = 'dispatches.jsonl'
 export const CONTRACT_BASE_FILE = 'contract-base.json'
 export const OWNER_FILE = 'owner.json'
 export const USER_WORDS_FILE = 'user-words.json'
+export const WRITES_FILE = 'writes.jsonl'
 
 /** 按规范化之后的字面末段认：门禁认不出的写法（流后缀、结尾带点）也认——gate.mjs 拿它决定要不要先查 exoticPath。不认 8.3 短名：
  * 短名只在文件已经存在时才有，那时 isGateFile 经 norm() 的 realpath 认得出，而 gate.mjs 对每一次写入都调 isGateFile（复核 platform-1：

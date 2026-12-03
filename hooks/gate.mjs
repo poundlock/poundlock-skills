@@ -52,7 +52,7 @@ import {
 } from './lib/completion.mjs'
 import { mayWaive, dispatchedIn, wholeStageTrimmed, trimmedAt } from './lib/advance.mjs'
 import { SUBAGENT_STOP_RETRY_NOTE } from './lib/retry-budget.mjs'
-import { APPROVALS_FILE, CLAIMS_FILE, DELIVERED_FILE, DISPATCHES_FILE, GATE_FILES, OWNER_FILE, PM_SESSIONS_FILE, isControlFile, isGateFile, leafName, mayBeGateFile, mayBeStateFile } from './lib/control-files.mjs'
+import { APPROVALS_FILE, CLAIMS_FILE, DELIVERED_FILE, DISPATCHES_FILE, GATE_FILES, OWNER_FILE, PM_SESSIONS_FILE, WRITES_FILE, isControlFile, isGateFile, leafName, mayBeGateFile, mayBeStateFile } from './lib/control-files.mjs'
 import { blocksMe, mentionsRunId, ownerDenyReason, ownerDispatchBlock, ownerRecord, ownerWriteBlock, readOwner, sessionNotice, takeoverAnswer, takeoverNotice } from './lib/owner.mjs'
 import {
   CONTRACT_BASE_FILE,
@@ -85,7 +85,8 @@ import { validateProject } from './lib/project.mjs'
 import { compareArtifacts } from './lib/artifact-drift.mjs'
 import { decideCoverage } from './lib/coverage.mjs'
 import { exoticPath, norm, underDir } from './lib/path-norm.mjs'
-import { isPlainObject, isStageChain, isVerifyStage, participantsOf, isRolePatternStage, expandProduces, productsOfStage, stageRoles, producerOfName, verifyStageOf } from './lib/stages.mjs'
+import { isPlainObject, isStageChain, isVerifyStage, participantsOf, isRolePatternStage, expandProduces, productsOfStage, stageRoles, producerOfName, verifyStageOf, implStageId } from './lib/stages.mjs'
+import { ARCH_DOC, taskIdOfDescription, writeLine, parsePlan, readWrites, compareTasks, renderTaskNotice } from './lib/tasks.mjs'
 import { inline, quote } from './lib/trusted.mjs'
 import { installTrace } from './lib/trace.mjs'
 import { OUTSIDER_CHECKS, blockedToolReason, compactOf, identityNotice, markOf, marksText, needsReread, outsiderReason, roleFileNote, outsiderVerdict, readMarks, standingOf, unjudgedNote, withMark, withReread } from './lib/pm-session.mjs'
@@ -1630,6 +1631,99 @@ function recordClaim(ctx, role, input, filePath) {
   }
 }
 
+// 任务计划与车道制：派发者的花名册条目里 can_review_with 有没有这个目标（评审边）。花名册读不出、条目不是对象：没有。
+function reviewEdgeOf(roster, caller, target) {
+  const entry = isPlainObject(roster) && Object.hasOwn(roster, caller) ? roster[caller] : null
+  return isPlainObject(entry) && Array.isArray(entry.can_review_with) && entry.can_review_with.includes(target)
+}
+
+// 任务计划与车道制：这次派发走评审边、而这一趟正在实现段且没收口——派发白名单只在这时认评审边。读不出运行上下文：不认（这条边升级之前本来就没有）。
+function reviewEdgeOpen(input, roster) {
+  try {
+    if (!reviewEdgeOf(roster, callerOf(input), stripPluginPrefix(input?.tool_input?.subagent_type))) return false
+    const ctx = runCtxFor(input)
+    return Boolean(ctx.ok && closedAt(ctx.state) === null && ctx.state?.stage === implStageId(ctx.stages))
+  } catch {
+    return false
+  }
+}
+
+// 任务计划与车道制：刚返回的 role 是派发者经评审边在实现段派的（架构师派 at-qa 做任务评审）——H5a 那一格「不是当前阶段的执行者」不发：它本来就不交这一段的产物。
+function reviewDispatchHere(ctx, input, role) {
+  try {
+    return reviewEdgeOf(loadRoster(), callerOf(input), role) && ctx.state?.stage === implStageId(ctx.stages)
+  } catch {
+    return false
+  }
+}
+
+// 任务计划与车道制：派发行的任务号——实现段里、派给实现段的产者或评审对象的，取 description 开头的任务号；别的派发不记。
+function taskTagOf(ctx, roster, input, role) {
+  try {
+    const impl = implStageId(ctx.stages)
+    if (!impl || ctx.state?.stage !== impl) return null
+    if (!stageRoles(ctx.stages[impl]).includes(role) && !reviewEdgeOf(roster, callerOf(input), role)) return null
+    return taskIdOfDescription(input?.tool_input?.description)
+  } catch {
+    return null
+  }
+}
+
+// 任务计划与车道制：交付快照（delivered.json）记的段。读不出、没有：null。
+function snapshotStageOf(ctx) {
+  try {
+    return readSnapshot(ctx.artifactBytes(DELIVERED_FILE)).stage
+  } catch {
+    return null
+  }
+}
+
+// 任务计划与车道制（hooks/lib/tasks.mjs）：leftStage 是这一次写 state.json 之前交付快照记的段。它是实现段、这一次写进去的段在链上晚于它、这一趟没收口——
+// 这一次就是推进出实现段：读 03-arch.md 的任务计划，没有「任务计划」一节的不说话（升级之前建的一趟，或者项目经理推进出 S3 之前就该拦下的漏写）；
+// 有的拿派发记录与写入记录对照，回【任务】。只报不拦：账本在 PostToolUse 上，本来就拦不了；读不出、算不出只说一句没核。
+function taskNoticeOnLeave(ctx, leftStage) {
+  try {
+    const impl = implStageId(ctx.stages)
+    if (!impl || leftStage !== impl || closedAt(ctx.state) !== null) return null
+    const ids = Object.keys(ctx.stages)
+    if (ids.indexOf(ctx.state?.stage) <= ids.indexOf(impl)) return null
+    const archBytes = ctx.artifactBytes(ARCH_DOC)
+    const plan = parsePlan(archBytes ? archBytes.toString('utf8') : null)
+    if (plan.status === 'absent') return null
+    const logBytes = ctx.artifactBytes(DISPATCHES_FILE)
+    const log = readDispatchLog(logBytes ? logBytes.toString('utf8') : null)
+    const stopsAt = new Map([...log.lastStopLine].map(([id, line]) => [id, line.at]))
+    const writesBytes = ctx.artifactBytes(WRITES_FILE)
+    const writes = readWrites(writesBytes ? writesBytes.toString('utf8') : null)
+    // Windows、macOS 上路径不分大小写：两边折小写再比（writes.jsonl 记的显示路径保留原样）。
+    const foldCase = process.platform === 'win32' || process.platform === 'darwin'
+    const { findings } = compareTasks({ plan, dispatches: log.dispatches, stopsAt, writes, implStageId: impl, producers: stageRoles(ctx.stages[impl]), foldCase })
+    return renderTaskNotice({ status: plan.status, reason: plan.reason, findings })
+  } catch (err) {
+    process.stderr.write(`poundlock 任务对照：没有算成（${quote(err?.message ?? String(err), { max: 120 })}），这一次只说没核。` + String.fromCharCode(10))
+    return '【任务】这一次没有核：门禁读不出任务计划、派发记录或写入记录。'
+  }
+}
+
+// 任务计划与车道制（hooks/lib/tasks.mjs）：完整一趟（不是微调）、没收口，子代理写项目文件落盘之后往 writes.jsonl 追加一行——不读后判，一行一次写入。
+// 推进出实现段时账本拿它对照任务计划，只报不拦。写不进只留痕。
+function recordWrite(ctx, role, input, filePath) {
+  let target = null
+  try {
+    target = claimCheckOf(ctx, role, input, filePath)
+    if (!target || closedAt(ctx.state) !== null || isTweakRun({ state: ctx.state, words: quietWords(ctx.runDir) })) return
+    appendFileSync(
+      join(ctx.runDir, WRITES_FILE),
+      writeLine({ at: new Date().toISOString(), agentId: input.agent_id, role, key: target.key, path: target.path }) + String.fromCharCode(10),
+    )
+  } catch (err) {
+    process.stderr.write(
+      `poundlock 写入记录：没有记下${target ? ` ${inline(target.path)}` : ''}（${quote(err?.message ?? String(err), { max: 120 })}），推进出实现段时这一笔对照不到。` +
+        String.fromCharCode(10),
+    )
+  }
+}
+
 // 一趟只归一个会话：主线程这次写的是什么——
 //   - current-run：{ kind: 'pointer' }。两路都认：规范化之后的路径就是它（经链接、8.3 短名写进去的），或者叶名是它、所在目录就是
 //     .poundlock（剥掉流后缀、结尾的点与空格：那些写法在 Windows 上落到的正是指针）。改成指向哪一趟不看（ownerWriteBlock 只判切走）；
@@ -2134,6 +2228,8 @@ function gateFileReason(checked, exotic) {
           : leafIs(OWNER_FILE)
             ? '这是门禁记下的这一趟归哪个会话（建它的那个会话，或者用户经「在这个会话接手」接过去的那个会话），不用、也不许改；要换会话，照 ' +
               '/poundlock:at-resume 第 1 节「别的会话的一趟」问用户。'
+          : leafIs(WRITES_FILE)
+            ? '这是门禁记下的这一趟里子代理写过哪些项目文件（每次写入落盘之后记），推进出实现段时拿它对照任务计划，不用、也不许改。'
           : leafIs(PM_SESSIONS_FILE)
             ? '这是门禁记的项目经理会话记号（用户在哪个会话里敲过团队命令，哪个会话就是项目经理会话），不用、也不许改。它读不出来或者少了哪个会话，' +
               '请用户在要当项目经理的会话里敲一条团队命令（比如 /poundlock:at-resume），门禁会记上这个会话，坏了的文件会被重建。'
@@ -2562,7 +2658,7 @@ function main() {
   if (CHECK === 'delegation') {
     outsiderGate(spec, input)
     const { roster, tweak } = delegationRoster(input)
-    let result = decideDelegation(input, roster)
+    let result = decideDelegation(input, roster, { reviewOk: reviewEdgeOpen(input, roster) })
     // 单个微调：换了花名册之后被拒的（项目经理派产品、架构、测试、验收），decideDelegation 会照新花名册说「没有哪个角色能派它」——那是假话。
     // 换成实话：微调只派开发角色，要那些改走完整的一趟。派 at-pm 的拒绝有它自己的说法，不换。
     const target = stripPluginPrefix(input?.tool_input?.subagent_type)
@@ -3348,6 +3444,8 @@ function main() {
     const ctx = runCtxFor(input)
     // 并行微调：子代理第一次写一个项目文件，记进它那一趟微调的认领（hooks/lib/claims.mjs）。
     if (ctx.ok) recordClaim(ctx, callerOf(input), input, filePath)
+    // 任务计划与车道制：完整一趟里子代理写项目文件，落盘之后记进 writes.jsonl（只记不拦）。
+    if (ctx.ok) recordWrite(ctx, callerOf(input), input, filePath)
     if (!ctx.ok) {
       // ⚠️ 这里**不能**无条件 fail open（M1b 终审 C1）。
       //
@@ -3604,6 +3702,8 @@ function main() {
     // M3z：交付快照。PM 写 state.json、而 stage 变了之后照磁盘拍：早于当前段的各段产物记 sha（hooks/lib/redo.mjs 的 deliveredSnapshot）。
     // H2、H3 拿它分辨「交过」——不依赖 PM 把 sha 记进 artifacts（那条回传只发给写者，第 28 条）。写不进、读不出都只是少拦，
     // 留一行痕。内容没变就不写。
+    // 任务计划与车道制：交付快照记的段要在它被重拍之前读——它与这一次写进去的段不同，这一次写入就是离开了那一段（推进出实现段时回传【任务】）。
+    const leftStage = kind === 'state' ? snapshotStageOf(ctx) : null
     if (kind === 'state') writeDeliveredSnapshot(ctx)
     // M4j（docs/45）：契约基线——推进出第一段之后第一次见到 state.json 时记下（contract-base.mjs）；写契约之后按它说【契约】。
     const contractBaseLines = kind === 'state' ? ensureContractBase(ctx) : kind === 'contract' ? contractBaseNotices(ctx) : []
@@ -3836,6 +3936,11 @@ function main() {
       dispatched: dispatchedNow,
       tweak: modeOf(ctx.state) === TWEAK_MODE,
     })
+    // 任务计划与车道制：推进出实现段的那一次，对照任务计划、派发记录与写入记录（只报不拦，见 taskNoticeOnLeave）。
+    if (kind === 'state') {
+      const taskNotice = taskNoticeOnLeave(ctx, leftStage)
+      if (taskNotice) notices.push(taskNotice)
+    }
     // M4u（docs/56）：这一趟已经收口时，列出门禁没见停下的派发（不拦，见 inflightHere）。
     if (kind === 'state' && closedAt(ctx.state) !== null) {
       const inflight = closingInflightNotice(inflightHere(ctx))
@@ -4586,6 +4691,9 @@ function main() {
             caller: callerOf(input),
             mode: phase === 'launched' ? 'background' : 'foreground',
             callerId: typeof input.agent_id === 'string' && AGENT_ID_RE.test(input.agent_id) ? input.agent_id : null,
+            // 任务计划与车道制：实现段里的派发记下 description 开头的任务号（只记不拦，推进出实现段时对照任务计划）。
+            // 只给实现段的产者与评审对象（经评审边被派的 at-qa）记——项目经理派架构师时 description 里点名的任务号（返工轮）不算这个任务的派发。
+            task: taskTagOf(ctx, rosterNow, input, role),
           }),
           label,
         )
@@ -4757,7 +4865,7 @@ function main() {
         }
       }
       // M4a 复核（REAL-1）：已收口的 run 上整格不发——H6 冻结了 stage，「停在旧阶段」不可能是成因，「记一次回退」也走不通。账本比对照发。
-      if (CHECK === 'deliverable' && r.skipped === 'role-not-in-stage' && (!coordinator || stageDone) && closedAt(ctx.state) === null) {
+      if (CHECK === 'deliverable' && r.skipped === 'role-not-in-stage' && (!coordinator || stageDone) && closedAt(ctx.state) === null && !reviewDispatchHere(ctx, input, role)) {
         const stageLabel = quote(ctx.state?.stage)
         // M4d 复核：后台派发启动那一刻它还没返回，说「刚派出去的」。
         const justNow = phase === 'launched' ? '刚派出去的' : '刚返回的'

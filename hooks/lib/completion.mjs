@@ -172,8 +172,11 @@ export function parseHandbacks(prompt) {
   return out
 }
 
-export function dispatchLine({ at, agentId, toolUseId, role, stage, caller, callerId, mode }) {
-  return JSON.stringify({ kind: 'dispatch', at, agent_id: agentId, tool_use_id: toolUseId ?? null, role, stage, caller, caller_id: callerId ?? null, mode })
+// task（任务计划与车道制，docs/109）：实现段里派发的 description 开头的任务号（hooks/lib/tasks.mjs 的 taskIdOfDescription）。取不到不写这个键——旧行与没有任务号的派发同形。
+// 写法与 tasks.mjs 的 TASK_ID_RE 相同；不从那里导入：tasks.mjs 导入本模块的 AGENT_ID_RE，互相导入会让加载顺序决定谁先是 undefined。
+const DISPATCH_TASK_RE = /^T[1-9]\d{0,2}$/
+export function dispatchLine({ at, agentId, toolUseId, role, stage, caller, callerId, mode, task = null }) {
+  return JSON.stringify({ kind: 'dispatch', at, agent_id: agentId, tool_use_id: toolUseId ?? null, role, stage, caller, caller_id: callerId ?? null, mode, ...(typeof task === 'string' && DISPATCH_TASK_RE.test(task) ? { task } : {}) })
 }
 
 /** H5b 一回停下的结果：pass（放它停下）、bubble（认冒泡、放它停下）、block（拦）。via：'handback' 是交回送达那一刻记的（docs/99），别的不写这个键。 */

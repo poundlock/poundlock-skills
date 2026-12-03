@@ -195,6 +195,14 @@ export function isRolePatternStage(stage) {
   return isPlainObject(stage) && Array.isArray(stage.produces) && stage.produces.some((p) => typeof p === 'string' && p.includes('<role>'))
 }
 
+// 任务计划与车道制（docs/109）：实现段的段 id——按阶段链的书写顺序，第一段 produces 是「<role>」模式的段；没有回 null。
+// 评审边、评审文件的窄口、推进出实现段时的【任务】都按它认，不写死段号。
+export function implStageId(stages) {
+  if (!isStageChain(stages)) return null
+  const hit = Object.entries(stages).find(([, s]) => isRolePatternStage(s))
+  return hit ? hit[0] : null
+}
+
 // M4s（docs/54）：这个角色在哪一段是执行段的产者（它有 paths、在别的段会被写路径隔离拒）。H5b 在规格段给它补「被拒了的写进这一段的产物」。
 export function producesInRolePatternStage(stages, role) {
   return isStageChain(stages) && Object.values(stages).some((s) => isRolePatternStage(s) && stageRoles(s).includes(role))

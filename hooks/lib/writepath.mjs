@@ -6,11 +6,12 @@
 // 评审三轮 Important 1 定下的大小写/分隔符归一化，现在是 hooks/lib/path-norm.mjs
 // 里的公共实现——H3 与 H4 必须用同一份（整理项 5：两边判错的方向相反，
 // 各留一份的代价不对称，理由写在那个文件的头部）。
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import { exoticPath, norm, underDir } from './path-norm.mjs'
 import { isControlFile } from './control-files.mjs'
 import { isContractWriter } from './contract-guard.mjs'
-import { stageRoles, expandProduces, isPlainObject, isStageChain, isRolePatternStage } from './stages.mjs'
+import { stageRoles, expandProduces, isPlainObject, isStageChain, isRolePatternStage, implStageId } from './stages.mjs'
+import { REVIEW_PATH_RE } from './tasks.mjs'
 // 拒绝理由会被模型读到；角色名（hook 输入的 agent_type）、路径（tool_input）、project.json 的键与值
 // 一律过 inline / quote（M3s，docs/27）。
 import { inline, quote } from './trusted.mjs'
@@ -155,6 +156,11 @@ export function stageOwnerOfRunPath(stages, rd, target) {
   return null
 }
 
+// 任务计划与车道制：花名册里有没有哪个条目经评审边（can_review_with）派得到 role。
+function isReviewer(roster, role) {
+  return isPlainObject(roster) && Object.values(roster).some((e) => isPlainObject(e) && Array.isArray(e.can_review_with) && e.can_review_with.includes(role))
+}
+
 export function decideWritePath({ role, filePath, project, runDir, stages, poundlockDir, roster, stageId }) {
   if (typeof filePath !== 'string' || !filePath) return { decision: 'allow' }
   const who = inline(role)
@@ -247,6 +253,11 @@ export function decideWritePath({ role, filePath, project, runDir, stages, pound
       // M2a：「是不是我的」与「是谁的」现在都由 stageOwnerOfRunPath 一次回答（上面
       // 函数头部的注释记了删掉 producesOf 的理由：它对 <role> 模式的产物恒答"不是
       // 我的"，会把 at-backend 自己也拒在 S5 的实现记录门外）。
+      // 任务计划与车道制（docs/109）：经评审边被派的角色（at-qa）在实现段写任务评审的结论 05-review/T<号>.md——不是阶段产物（不进 stages.json、不记账、
+      // 推进时不要它），别的名字、别的段、别的角色照下面的规则拒。
+      if (isReviewer(roster, role) && typeof stageId === 'string' && stageId === implStageId(stages) && REVIEW_PATH_RE.test(relative(rd, target).split(/[\\/]/).join('/'))) {
+        return { decision: 'allow' }
+      }
       const owner = stageOwnerOfRunPath(stages, rd, target)
       if (owner) {
         if (owner.role === role) return { decision: 'allow' }

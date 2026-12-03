@@ -357,7 +357,8 @@ test('M3y H5a「不是当前阶段的执行者」：返工出路按收件人分�
       assert.match(pm, /记一次回退/)
       assert.match(pm, /记完之后把它们标 "accepted"，不必再派一遍/)
       assert.doesNotMatch(pm, /记回退是项目经理的事/)
-      const arch = contextOf(run('deliverable', returned(opts.stage === 'S5' ? 'poundlock:at-qa' : 'poundlock:at-product', 'poundlock:at-architect'), GATE, fx.p))
+      // 实现段里架构师经评审边派 at-qa 是合法的任务评审（docs/109），不发这一格；架构师这一支换成仍属误派的 at-product。
+      const arch = contextOf(run('deliverable', returned('poundlock:at-product', 'poundlock:at-architect'), GATE, fx.p))
       assert.match(arch, /记回退是项目经理的事/)
       assert.doesNotMatch(arch, /记一次回退/)
     })
