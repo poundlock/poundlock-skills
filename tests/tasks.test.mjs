@@ -327,3 +327,13 @@ test('compareTasks：第一条带任务号的派发之前、没带任务号的�
   })
   assert.deepEqual(r.findings, [{ kind: 'no-task-id', role: 'at-backend', agentId: 'o2' }])
 })
+
+test('renderTaskNotice：只有「没核」一类（前台派发记不到开始时刻）时不说有出入——说对得上，再补一句哪条车道没核', () => {
+  const t = renderTaskNotice({ status: 'ok', findings: [{ kind: 'lane-overlap-unchecked', lane: 'at-backend' }, { kind: 'lane-overlap-unchecked', lane: 'at-frontend' }] })
+  assert.ok(t.startsWith('【任务】'))
+  assert.ok(t.includes('和任务计划对得上'), t)
+  assert.ok(!t.includes('有出入'), t)
+  assert.ok(t.includes('"at-backend"') && t.includes('"at-frontend"'), t)
+  const mixed = renderTaskNotice({ status: 'ok', findings: [{ kind: 'lane-overlap-unchecked', lane: 'at-ui' }, { kind: 'never-dispatched', task: 'T3' }] })
+  assert.ok(mixed.includes('有出入') && mixed.includes('"T3"') && mixed.includes('"at-ui"'), mixed)
+})

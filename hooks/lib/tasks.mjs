@@ -316,18 +316,22 @@ function findingLine(f) {
   }
 }
 
+// 只是说明、不算出入的几类：前台派发记不到开始时刻，车道内排没排队没核。只有这几类时回传说「对得上」，再补一句没核的（一趟真实 run 里
+// 两条车道都是前台派发，回传原来写成「有出入」，docs/111）。
+const INFO_KINDS = new Set(['lane-overlap-unchecked'])
+
 /** 推进出实现段时给项目经理的【任务】回传。 */
 export function renderTaskNotice({ status, reason, findings }) {
   if (status === 'unparsable') return `【任务】${quote(`03-arch.md`)} 的任务计划解析不出（${quote(reason ?? '')}），这一次没有核。`
-  const list = (Array.isArray(findings) ? findings : [])
-    .slice()
-    .sort((x, y) => KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind))
-    .map(findingLine)
-    .filter(Boolean)
-  if (list.length === 0) return '【任务】实现段派出去的任务与写入的文件，和任务计划对得上。'
+  const sorted = (Array.isArray(findings) ? findings : []).slice().sort((x, y) => KIND_ORDER.indexOf(x.kind) - KIND_ORDER.indexOf(y.kind))
+  const issues = sorted.filter((f) => !INFO_KINDS.has(f.kind)).map(findingLine).filter(Boolean)
+  const notes = sorted.filter((f) => INFO_KINDS.has(f.kind)).map(findingLine).filter(Boolean)
+  const tail = notes.length ? '\n' + notes.map((l) => `- ${l}`).join('\n') : ''
+  if (issues.length === 0) return '【任务】实现段派出去的任务与写入的文件，和任务计划对得上。' + tail
   return (
     '【任务】实现段的派发与写入，和 03-arch.md 的任务计划有出入（只报不拦，不是推进的条件）：\n' +
-    list.map((l) => `- ${l}`).join('\n') +
+    issues.map((l) => `- ${l}`).join('\n') +
+    tail +
     '\n计划外的写入、两个任务写同一个文件：读一眼是漏列还是越界；越界碰了别的任务的东西的交架构师看要不要重做，都写进交付文档。'
   )
 }
