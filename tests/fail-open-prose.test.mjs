@@ -69,7 +69,7 @@ test('commands/at.md §2：判「门禁没在跑」之前先核对 current-run �
 
 test('README 两半：正常放行默认不留记录；项目经理自己发起的调用上判不出来时，告诉项目经理、界面上给你一行', () => {
   const md = read('README.md')
-  const [zh, en] = md.split('<a id="english"></a>')
+  const [en, zh] = md.split('<a id="chinese"></a>')
   assert.ok(lineWith(zh, '正常放行', '默认不留记录'), '中文一半')
   assert.ok(lineWith(zh, '项目经理自己发起的调用上', '判不出', '一行提示'), '中文一半')
   assert.ok(lineWith(en, 'ordinary pass', 'no record'), '英文一半')

@@ -44,9 +44,9 @@ test('第 20 条修法 A：契约格式 skill 与契约模板第 1 节各说一�
 
 test('第 20 条修法 A：README 两半的目录树都列上两份原话记录（项目一级与 run 目录里）', () => {
   const readme = read('README.md')
-  const cut = readme.indexOf('<a id="english"></a>')
+  const cut = readme.indexOf('<a id="chinese"></a>')
   assert.ok(cut > 0, '前置：找不到中英两半的分界')
-  for (const [half, text] of [['中文', readme.slice(0, cut)], ['English', readme.slice(cut)]]) {
+  for (const [half, text] of [['中文', readme.slice(cut)], ['English', readme.slice(0, cut)]]) {
     const tree = text.slice(text.indexOf('```text'), text.indexOf('```', text.indexOf('```text') + 7))
     const lines = tree.split(/\r?\n/).filter((l) => l.includes(USER_WORDS_FILE))
     assert.equal(lines.length, 2, `${half}：目录树里 ${USER_WORDS_FILE} 该有两行（项目一级、run 目录里），现在是 ${lines.length}`)

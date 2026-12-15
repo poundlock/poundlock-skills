@@ -9,7 +9,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').sp
 const stripWs = (s) => s.replace(/\s+/g, '')
 const has = (text, sentence) => stripWs(text).includes(stripWs(sentence))
 const README = read('README.md')
-const [ZH, EN] = [README.slice(0, README.indexOf('<a id="english"></a>')), README.slice(README.indexOf('<a id="english"></a>'))]
+const [EN, ZH] = [README.slice(0, README.indexOf('<a id="chinese"></a>')), README.slice(README.indexOf('<a id="chinese"></a>'))]
 const section = (text, head) => text.slice(text.indexOf(head), text.indexOf('\n## ', text.indexOf(head) + head.length))
 
 // ---- 第 36 条 ----

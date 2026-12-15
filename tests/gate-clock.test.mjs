@@ -143,7 +143,7 @@ test('改 history 旧条目段名的拒绝理由：段名、时间都不改，�
 // docs/94：桌面端默认权限模式下实测——插件装在项目之外，项目经理与各角色读插件自带的说明都要你确认；权限确认里拒掉任何一次，这一轮就停下等你。
 test('README 两半：默认权限模式下会频繁弹窗、拒掉一次就停下，说「继续」接着做', () => {
   const text = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-  const [zh, en] = text.split('<a id="english"></a>')
+  const [en, zh] = text.split('<a id="chinese"></a>')
   assert.ok(
     zh.includes('> **默认权限模式下会频繁弹窗。** 每次写文件、跑命令都要你确认；插件装在项目文件夹之外，项目经理和部分角色读插件自带的说明也要确认。' +
       '在权限确认里拒掉项目经理的一次请求，这一轮就停下等你——说一句「继续」它会接着做。嫌弹窗多可以用 auto 模式。\n'),

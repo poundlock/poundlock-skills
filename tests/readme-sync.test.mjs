@@ -37,14 +37,14 @@ import { PM_ROLE } from '../hooks/lib/decide.mjs'
 const url = (p) => new URL(`../${p}`, import.meta.url)
 const readFile = (p) => readFileSync(url(p), 'utf8')
 
-// ⚠️ 2026-09-27 起，中英文写在同一份 README.md 里：**中文在前、英文在后**（用户要 GitHub 首页
-// 两种语言都有、先看到中文），中间用一行 `<a id="english"></a>` 分开——它既是顶部那个
-// 「English」链接的锚点，也是这里切两半的界线。此前是两份文件：README.md（英）与
+// ⚠️ 2026-09-27 起，中英文写在同一份 README.md 里；2026-12-14 起调成**英文在前、中文在后**（对外
+// 的仓库，先看到英文），中间用一行 `<a id="chinese"></a>` 分开——它既是顶部那个
+// 「简体中文」链接的锚点，也是这里切两半的界线。此前是两份文件：README.md（英）与
 // README.zh-CN.md（中）。
 //
 // 本文件其余各节写的都是「两份互相对照」，所以判据一条没改，只把两份换成同一个文件的两半：
 // 下面的 README_ZH / README_EN 不再是路径，是两半的名字，`read()` 认得它们，失败文案里印的
-// 也是这两个名字。**中文在前不靠注释守**：两半各自的小节标题要等于第一节 HEADING_PAIRS 的
+// 也是这两个名字。**英文在前不靠注释守**：两半各自的小节标题要等于第一节 HEADING_PAIRS 的
 // 中文列与英文列，把两半调换顺序，那两条当场红。
 //
 // 下面这个常量逐字钉着分界行——改成别的写法，halvesOf() 找不到分界行，本文件当场大面积红。
@@ -55,7 +55,7 @@ const readFile = (p) => readFileSync(url(p), 'utf8')
 // 连 `window.scrollTo` 都不生效（实测）；而第一次测的时候面板显没显示，没有记下来。
 // 今天用 `id`，是因为它能用，不是因为 `name` 不能用。
 const README = 'README.md'
-const LANG_SPLIT = '<a id="english"></a>'
+const LANG_SPLIT = '<a id="chinese"></a>'
 const README_ZH = 'README.md（中文部分）'
 const README_EN = 'README.md（英文部分）'
 
@@ -63,7 +63,7 @@ function halvesOf(text) {
   const lines = text.split(/\r?\n/)
   const at = lines.flatMap((l, i) => (l.trim() === LANG_SPLIT ? [i] : []))
   if (at.length !== 1) throw new Error(`${README} 里的分界行 ${LANG_SPLIT} 应当恰好一行，实际 ${at.length} 行`)
-  return { zh: lines.slice(0, at[0]).join('\n'), en: lines.slice(at[0] + 1).join('\n') }
+  return { en: lines.slice(0, at[0]).join('\n'), zh: lines.slice(at[0] + 1).join('\n') }
 }
 
 const read = (p) =>
@@ -143,7 +143,7 @@ test('README.md 英文部分的小节标题序列与配对表的英文列逐条�
     headingsOf(read(README_EN)),
     HEADING_PAIRS.map(([en]) => en),
     'README 的中英两半是互为真源的镜像：改了一半的小节结构，另一半与本文件的 HEADING_PAIRS 要一起改。' +
-      '两半调换了顺序也在这里红——中文要在前',
+      '两半调换了顺序也在这里红——英文要在前',
   )
 })
 
@@ -152,15 +152,15 @@ test('README.md 中文部分的小节标题序列与配对表的中文列逐条�
     headingsOf(read(README_ZH)),
     HEADING_PAIRS.map(([, zh]) => zh),
     'README 的中英两半是互为真源的镜像：改了一半的小节结构，另一半与本文件的 HEADING_PAIRS 要一起改。' +
-      '两半调换了顺序也在这里红——中文要在前',
+      '两半调换了顺序也在这里红——英文要在前',
   )
 })
 
 // ⭐ 正向自检锚：halvesOf() 在分界行切开，分界行本身不进任何一半；缺了或多了都抛，
 // 不会悄悄把整份文件当成其中一半。
 test('自检：halvesOf() 在分界行切开两半，分界行缺失或重复时抛错', () => {
-  const sample = ['# 标题', '中文', LANG_SPLIT, '# title', 'English'].join('\n')
-  assert.deepEqual(halvesOf(sample), { zh: '# 标题\n中文', en: '# title\nEnglish' })
+  const sample = ['# title', 'English', LANG_SPLIT, '# 标题', '中文'].join('\n')
+  assert.deepEqual(halvesOf(sample), { en: '# title\nEnglish', zh: '# 标题\n中文' })
   assert.throws(() => halvesOf('# 标题\n没有分界行'), /恰好一行/)
   assert.throws(() => halvesOf([LANG_SPLIT, '正文', LANG_SPLIT].join('\n')), /恰好一行/)
 })

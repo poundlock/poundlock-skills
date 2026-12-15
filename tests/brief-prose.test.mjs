@@ -75,9 +75,9 @@ test('项目经理的角色正文、续跑、契约格式与契约模板各一�
 
 test('README 两半：命令表之后一段说没想清楚也可以直接发、选规范标签就照需求稿起这一趟', () => {
   const readme = read('README.md')
-  const cut = readme.indexOf('<a id="english"></a>')
-  const zh = readme.slice(0, cut)
-  const en = readme.slice(cut)
+  const cut = readme.indexOf('<a id="chinese"></a>')
+  const en = readme.slice(0, cut)
+  const zh = readme.slice(cut)
   assert.ok(
     has(zh, `需求还没想清楚也可以直接发。\`/poundlock:at\` 不带需求，或者话里还有几处没说清时，项目经理先问你几个问题（一次一个），整理成一份需求稿给你过目；你选「${BRIEF_LABEL}」，就照它起这一趟，契约里记的是这份需求稿。话已经说清楚的，直接开始。`),
     '中文',
