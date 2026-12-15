@@ -1,5 +1,5 @@
-// 发布纪律的机械判据（M3p，docs/24 §2.3）：推 main 就是发布，每次都要挪 version——
-// 碰插件会加载的东西挪中间一位，只碰散文/文档/测试挪最后一位，不许往回挪；某一位长到 10 照常放行。
+// 发布纪律的机械判据（M3p，docs/24 §2.3）：碰了插件会加载的东西，推 main 时要挪 version 的中间一位；
+// 只碰散文/文档/测试的不用挪、跟下一版一起发，要单独发也可以挪最后一位（2026-12-15 定）；不许往回挪；某一位长到 10 照常放行。
 //
 // docs/19 §9.2 当年裁定「只立纪律、不配判据」，理由是发布在这个仓库里没有机械表征：
 // 放在 node --test 里的判据会在每一个开发中 commit 上红，红了等于没红。它同时写下了改判
@@ -23,8 +23,17 @@ test('只改文档、挪了最后一位 → 通过', () => {
   assert.equal(ok({ before: '0.7.7', after: '0.7.8', changed: ['docs/x.md', 'README.md'] }), true)
 })
 
-test('只改文档、版本号没动 → 不通过', () => {
-  assert.equal(ok({ before: '0.7.7', after: '0.7.7', changed: ['README.md'] }), false)
+test('只改文档、测试、脚本，版本号没动 → 通过：跟下一版一起发，不单独发一版', () => {
+  const r = judgeVersionBump({ before: '0.7.7', after: '0.7.7', changed: ['README.md', 'docs/x.md', 'tests/a.test.mjs', 'scripts/b.mjs'], changelog: '- 0.7.7：上一版' + NL })
+  assert.equal(r.ok, true)
+  assert.match(r.reason, /跟下一版一起发/)
+})
+
+test('碰了插件会加载的东西、版本号没动 → 不通过，理由点名那些路径', () => {
+  const r = judgeVersionBump({ before: '0.7.7', after: '0.7.7', changed: ['README.md', 'agents/at-pm.md'] })
+  assert.equal(r.ok, false)
+  assert.match(r.reason, /agents\/at-pm\.md/)
+  assert.match(r.reason, /中间一位/)
 })
 
 test('碰了 hooks/、只挪了最后一位 → 不通过，理由点名要挪中间一位', () => {
