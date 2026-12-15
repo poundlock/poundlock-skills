@@ -1097,7 +1097,7 @@ for (const [i, f] of [README_EN, README_ZH].entries()) {
       assert.ok(
         section.includes(needle),
         `${f} 的 ${devHeading} 那一节里没有 ${needle}。这一节从 M3d 起承载着本仓库唯一的` +
-          '发布纪律：推 main 就是发布，所以每次推 main 都要挪 .claude-plugin/plugin.json 的 version。\n' +
+          '发布纪律：改到插件会加载的东西时，推 main 要挪 .claude-plugin/plugin.json 的 version（只改文档、测试的跟下一版一起发）。\n' +
           '  docs/19 §8.4.3 实测过，那个字符串是 claude plugin update 唯一会去比的东西——' +
           '不挪它，已经装好的人一个字节都收不到，而且是无声的。\n' +
           '  **把这条纪律从 README 里删掉，不会有任何别的判据变红**（docs/16 §3.7 那一族），' +

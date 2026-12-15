@@ -1,9 +1,10 @@
 // 发布纪律的判定核心（M3p，docs/24 §2.3）。纯函数，不读 git、不读文件——CLI 外壳
 // scripts/check-version-bump.mjs 负责把两个提交的 version 与改动清单喂进来。
 //
-// 纪律原文在 CLAUDE.md「部署」：每次推 main 都挪 version——碰插件会加载的东西挪中间
-// 一位，只碰散文/docs/tests 挪最后一位，不许往回挪。理由：`claude plugin update`
-// 比的是 version 字符串，不是 commit；不挪，用户就拿不到这次改动。
+// 纪律原文在 CLAUDE.md「部署」：碰了插件会加载的东西，推 main 时要挪 version 的中间一位；
+// 只碰散文/docs/tests/scripts 的不用挪，跟下一版一起发（不打 tag、不发 Release），要单独发也可以挪最后一位；
+// 不许往回挪。理由：`claude plugin update` 比的是 version 字符串，不是 commit——不挪，用户就拿不到
+// 插件会加载的那部分改动；而只碰别的东西时，用户装的插件本来就没有变化，单独发一版没有意义（2026-12-15 定）。
 // 某一位长到 10 照常放行：本地实测（docs/108）里版本串只要和已装的不同，`claude plugin update` 就更新，
 // 9.9.0 → 9.10.0、→ 10.0.0 都更新了；往回挪由下面的数值比较拦。
 
@@ -126,13 +127,18 @@ export function judgeVersionBump({ before, after, changed, changelog }) {
   if (!b) {
     return { ok: true, reason: `事件之前的 version ${JSON.stringify(before)} 读不成 x.y.z，只校验了 ${after} 的形状。` }
   }
+  const loaded = changed.filter(isPluginLoaded)
   if (cmp(a, b) === 0) {
+    if (loaded.length === 0) {
+      return { ok: true, reason: `没碰插件会加载的东西，不要求挪版本号（仍是 ${after}）：这些改动跟下一版一起发。` }
+    }
     return {
       ok: false,
-      reason: `version 没有往前挪（${before} → ${after}）。推 main 就是发布，而 claude plugin update 比的是 version 字符串。`,
+      reason:
+        `改了插件会加载的东西，version 却没有往前挪（${before} → ${after}）：claude plugin update 比的是 version 字符串，要挪中间一位。` +
+        `这些路径是插件会加载的：${loaded.join('、')}`,
     }
   }
-  const loaded = changed.filter(isPluginLoaded)
   const middleMoved = a[0] > b[0] || (a[0] === b[0] && a[1] > b[1])
   if (loaded.length > 0 && !middleMoved) {
     return {
