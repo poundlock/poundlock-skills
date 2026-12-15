@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="https://avatars.githubusercontent.com/u/358854936?s=200&v=4" width="96" height="96" alt="poundlock">
+
 # poundlock
 
 **A ten-role software development team — as a Claude Code plugin**
