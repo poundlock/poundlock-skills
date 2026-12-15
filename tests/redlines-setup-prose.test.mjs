@@ -371,7 +371,7 @@ test('docs/101 续跑：停在最后一段、产物齐了的，写收口标记�
 
 test('docs/101 README 两半「什么时候会问你」：收口时团队记下来、还在跑的服务列出来问你；带项目文件夹名的其他进程只列不动', () => {
   const readme = read('README.md')
-  const en = readme.indexOf('<a id="english"></a>')
+  const en = readme.indexOf('<a id="chinese"></a>')
   assert.ok(en > 0, '前置：找不到中英分界')
   const flat = stripWs(readme)
   const anchor = stripWs(readme.slice(0, en)).length
@@ -382,6 +382,6 @@ test('docs/101 README 两半「什么时候会问你」：收口时团队记下�
         'other processes whose command line mentions the project folder are only listed, never touched.',
     ),
   )
-  assert.ok(zh >= 0 && zh < anchor, '中文那一半缺那一句')
-  assert.ok(enAt > anchor, '英文那一半缺那一句')
+  assert.ok(zh > anchor, '中文那一半缺那一句')
+  assert.ok(enAt >= 0 && enAt < anchor, '英文那一半缺那一句')
 })

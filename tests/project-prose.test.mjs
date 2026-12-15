@@ -156,7 +156,7 @@ test('/poundlock:at §2：没收到契约回传时，先排除 project.json 读�
 // M4f（docs/41，审查第 34 条）：at-qa 与 at-acceptance 不再是例外——没有条目时在 run 目录之外同样被拒。
 test('README 两半的已知边界：项目经理以外的角色在 run 目录之外只能写自己的前缀、没有条目哪都写不了，at-qa 与 at-acceptance 也一样', () => {
   const text = read('README.md')
-  const [zh, en] = text.split('<a id="english"></a>')
+  const [en, zh] = text.split('<a id="chinese"></a>')
   for (const k of ['管项目经理以外的各个角色', '没有条目就哪都写不了', '按设计不认领目录的 `at-qa` 与 `at-acceptance` 也一样']) assert.ok(zh.includes(k), k)
   for (const k of ['every team role except the project manager', 'nothing at all without an entry', 'including `at-qa` and `at-acceptance`']) assert.ok(en.includes(k), k)
   assert.ok(!zh.includes('例外是 `at-qa` 与 `at-acceptance`'), '中文半边还把 at-qa、at-acceptance 说成例外')

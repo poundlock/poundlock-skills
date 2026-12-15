@@ -91,7 +91,7 @@ test('项目经理正文：微调不写 current-run、几个会话可以各跑�
   const pm = read('agents/at-pm.md')
   assert.ok(pm.includes('微调不写 `current-run`'))
   const readme = read('README.md')
-  const [zh, en] = readme.split('<a id="english"></a>')
+  const [en, zh] = readme.split('<a id="chinese"></a>')
   assert.ok(zh.includes('几个会话可以同时各跑一趟微调') && zh.includes('「放弃这一趟」'))
   assert.ok(en.includes('several sessions') && en.includes('abandon'))
 })

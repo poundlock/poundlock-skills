@@ -176,10 +176,10 @@ test('docs/100 ②：自检细则写着谁来看、没有浏览器工具时只�
 
 test('docs/100 ①：README 两半各有一句——主会话照样整份读项目的 CLAUDE.md，用 claudeMdExcludes 在本地设置里排除', () => {
   const md = read('README.md')
-  const cut = md.indexOf('<a id="english"></a>')
+  const cut = md.indexOf('<a id="chinese"></a>')
   assert.ok(cut > 0, 'README.md 找不到分界行')
-  const zh = md.slice(0, cut)
-  const en = md.slice(cut)
+  const en = md.slice(0, cut)
+  const zh = md.slice(cut)
   assert.ok(zh.split('\n').includes(README_ZH), 'README 中文那一半缺那一句（整行）')
   assert.ok(en.split('\n').includes(README_EN), 'README 英文那一半缺那一句（整行）')
   // 写在已知边界里：那一节是用法与风险，安装那一节只管装。
