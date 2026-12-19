@@ -46,7 +46,7 @@ test('docs/73：at-pm「什么时候打断用户」——契约冲突指到第 4
 
 test('docs/73：README 两半「契约冲突」那一行、04-dispatch 模板的裁决那一节', () => {
   const readme = read('README.md')
-  assert.ok(readme.includes('| 契约冲突 | 某个角色说照你的原话做不到，或者要做的超出你的原话，或契约里的两条没法同时满足 |'), 'README 中文')
+  assert.ok(read('README.zh-CN.md').includes('| 契约冲突 | 某个角色说照你的原话做不到，或者要做的超出你的原话，或契约里的两条没法同时满足 |'), 'README 中文')
   assert.ok(
     readme.includes("| Conflict | A role says your request cannot be met as written, or the work would go beyond what you asked, or two of the contract's clauses cannot both be met |"),
     'README 英文',

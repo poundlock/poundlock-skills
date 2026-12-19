@@ -37,39 +37,23 @@ import { PM_ROLE } from '../hooks/lib/decide.mjs'
 const url = (p) => new URL(`../${p}`, import.meta.url)
 const readFile = (p) => readFileSync(url(p), 'utf8')
 
-// ⚠️ 2026-09-27 起，中英文写在同一份 README.md 里；2026-12-14 起调成**英文在前、中文在后**（对外
-// 的仓库，先看到英文），中间用一行 `<a id="chinese"></a>` 分开——它既是顶部那个
-// 「简体中文」链接的锚点，也是这里切两半的界线。此前是两份文件：README.md（英）与
-// README.zh-CN.md（中）。
+// ⚠️ 2026-12-19 起，中英文又分成两份文件：README.md 只放英文（仓库首页只显示英文），
+// README.zh-CN.md 放中文，两份开头的 logo、标签一样，顶部一行互相链接（用户定的）。
+// 此前的写法：2026-09-27 到 2026-12-19 中英写在同一份 README.md 里，用一行
+// `<a id="chinese"></a>` 切成两半（2026-12-14 起英文在前）；再往前也是两份文件。
 //
-// 本文件其余各节写的都是「两份互相对照」，所以判据一条没改，只把两份换成同一个文件的两半：
-// 下面的 README_ZH / README_EN 不再是路径，是两半的名字，`read()` 认得它们，失败文案里印的
-// 也是这两个名字。**英文在前不靠注释守**：两半各自的小节标题要等于第一节 HEADING_PAIRS 的
-// 中文列与英文列，把两半调换顺序，那两条当场红。
-//
-// 下面这个常量逐字钉着分界行——改成别的写法，halvesOf() 找不到分界行，本文件当场大面积红。
-//
-// ⚠️ 订正（2026-09-27，同日）：0.7.3 曾在这里写「必须是 `id`，GitHub 页面只按 `id` 跳，`name`
-// 点了不动（实测）」——**判错了**。无头浏览器里复测，`name` 与 `id` 两种锚点点了都能跳。
-// 那次「点了不动」最可能是测量本身出的错：后来查到内置浏览器面板隐藏时页面不渲染，
-// 连 `window.scrollTo` 都不生效（实测）；而第一次测的时候面板显没显示，没有记下来。
-// 今天用 `id`，是因为它能用，不是因为 `name` 不能用。
-const README = 'README.md'
+// 本文件其余各节写的都是「两份互相对照」，判据一条没改：README_ZH / README_EN 是两份文件的路径。
+// **英文在 README.md、中文在 README.zh-CN.md 不靠注释守**：两份各自的小节标题要等于第一节
+// HEADING_PAIRS 的中文列与英文列，把两份内容放反，那两条当场红；README.md 里再出现中文一半的
+// 分界行，下面「README.md 只放英文」那条当场红。
 const LANG_SPLIT = '<a id="chinese"></a>'
-const README_ZH = 'README.md（中文部分）'
-const README_EN = 'README.md（英文部分）'
+const README_ZH = 'README.zh-CN.md'
+const README_EN = 'README.md'
 
-function halvesOf(text) {
-  const lines = text.split(/\r?\n/)
-  const at = lines.flatMap((l, i) => (l.trim() === LANG_SPLIT ? [i] : []))
-  if (at.length !== 1) throw new Error(`${README} 里的分界行 ${LANG_SPLIT} 应当恰好一行，实际 ${at.length} 行`)
-  return { en: lines.slice(0, at[0]).join('\n'), zh: lines.slice(at[0] + 1).join('\n') }
-}
+// 两份 README 按 LF 读：Windows 上检出可能是 CRLF，判据里的整行比较与切段都按 \n 写
+const read = (p) => (p === README_ZH || p === README_EN ? readFile(p).replace(/\r\n/g, '\n') : readFile(p))
 
-const read = (p) =>
-  p === README_ZH ? halvesOf(readFile(README)).zh : p === README_EN ? halvesOf(readFile(README)).en : readFile(p)
-
-// 四份「对外表面」：README 的中英两半加两份清单。角色数那条断言四份都写了。
+// 四份「对外表面」：中英两份 README 加两份清单。角色数那条断言四份都写了。
 const OUTWARD_FILES = [README_EN, README_ZH, '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json']
 
 const STAGES = JSON.parse(read('stages.json'))
@@ -138,39 +122,36 @@ test('自检：headingsOf() 抽得出标题、且跳得过围栏代码块里以 
   assert.deepEqual(headingsOf(sample), ['# 标题', '## 小节', '### 更深一层'])
 })
 
-test('README.md 英文部分的小节标题序列与配对表的英文列逐条一致', () => {
+test('README.md（英文）的小节标题序列与配对表的英文列逐条一致', () => {
   assert.deepEqual(
     headingsOf(read(README_EN)),
     HEADING_PAIRS.map(([en]) => en),
-    'README 的中英两半是互为真源的镜像：改了一半的小节结构，另一半与本文件的 HEADING_PAIRS 要一起改。' +
-      '两半调换了顺序也在这里红——英文要在前',
+    '中英两份 README 是互为真源的镜像：改了一份的小节结构，另一份与本文件的 HEADING_PAIRS 要一起改。' +
+      '两份的内容放反了也在这里红——README.md 放英文',
   )
 })
 
-test('README.md 中文部分的小节标题序列与配对表的中文列逐条一致', () => {
+test('README.zh-CN.md（中文）的小节标题序列与配对表的中文列逐条一致', () => {
   assert.deepEqual(
     headingsOf(read(README_ZH)),
     HEADING_PAIRS.map(([, zh]) => zh),
-    'README 的中英两半是互为真源的镜像：改了一半的小节结构，另一半与本文件的 HEADING_PAIRS 要一起改。' +
-      '两半调换了顺序也在这里红——英文要在前',
+    '中英两份 README 是互为真源的镜像：改了一份的小节结构，另一份与本文件的 HEADING_PAIRS 要一起改。' +
+      '两份的内容放反了也在这里红——README.zh-CN.md 放中文',
   )
 })
 
-// ⭐ 正向自检锚：halvesOf() 在分界行切开，分界行本身不进任何一半；缺了或多了都抛，
-// 不会悄悄把整份文件当成其中一半。
-test('自检：halvesOf() 在分界行切开两半，分界行缺失或重复时抛错', () => {
-  const sample = ['# title', 'English', LANG_SPLIT, '# 标题', '中文'].join('\n')
-  assert.deepEqual(halvesOf(sample), { en: '# title\nEnglish', zh: '# 标题\n中文' })
-  assert.throws(() => halvesOf('# 标题\n没有分界行'), /恰好一行/)
-  assert.throws(() => halvesOf([LANG_SPLIT, '正文', LANG_SPLIT].join('\n')), /恰好一行/)
-})
-
-test('README.zh-CN.md 已经并进 README.md，不再单独存在', () => {
+// ⭐ 正向自检锚：中英两份各在各的文件里，README.md 里不再夹一份中文。
+test('README.md 只放英文，中文在 README.zh-CN.md，两份顶部互相链接', () => {
+  assert.ok(existsSync(url(README_ZH)), 'README.zh-CN.md 不见了。中文说明在这份文件里，本文件的中文判据都读它')
+  const en = read(README_EN)
+  const zh = read(README_ZH)
   assert.ok(
-    !existsSync(url('README.zh-CN.md')),
-    'README.zh-CN.md 又出现了。中文说明现在是 README.md 的前一半，本文件的判据只看那一半——' +
-      '另起一份中文文件，就是一份没有任何判据看着、迟早与 README.md 分叉的副本。要改中文说明，改 README.md',
+    !en.includes(LANG_SPLIT),
+    'README.md 里又出现了中文一半的分界行。中文说明现在是单独的 README.zh-CN.md，本文件的中文判据只看那份——' +
+      'README.md 里再写一份中文，就是一份没有任何判据看着、迟早与 README.zh-CN.md 分叉的副本。要改中文说明，改 README.zh-CN.md',
   )
+  assert.ok(en.includes('**English** · [简体中文](README.zh-CN.md)'), 'README.md 顶部要有指向 README.zh-CN.md 的切换')
+  assert.ok(zh.includes('[English](README.md) · **简体中文**'), 'README.zh-CN.md 顶部要有指向 README.md 的切换')
 })
 
 // ---------------------------------------------------------------------------
@@ -1668,7 +1649,7 @@ test('两半的安装一节都讲了门禁自检，并点名只读的 /poundlock
 const RETIRED_RUNTIME_CLAIMS = ['零运行时依赖', 'Zero runtime dependencies', 'runtime%20deps-0']
 
 test('README 不再说「零运行时依赖」——门禁要靠 PATH 上的 Node', () => {
-  const text = read(README)
+  const text = read(README_EN) + read(README_ZH)
   assert.deepEqual(RETIRED_RUNTIME_CLAIMS.filter((c) => text.includes(c)), [])
 })
 

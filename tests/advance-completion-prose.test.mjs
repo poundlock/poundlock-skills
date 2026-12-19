@@ -110,7 +110,7 @@ test('M4d at-architect：执行角色用前台派（run_in_background: false）�
 // 正文里点名的【…】标签，PM 会拿它去认回传——门禁不发的标签，PM 就等一条永远不来的回传（复核：原来写过一个【交付物校验】，门禁发的是
 // 「⚠️ 交付物校验：」）。只认中括号里的名字在 hooks/ 源码里出现过。
 test('M4d 正文里的每一个【…】标签都是门禁真会发的（在 hooks/ 源码里出现）', () => {
-  const prose = ['commands/at.md', 'commands/at-resume.md', 'commands/at-status.md', 'commands/at-init.md', 'agents/at-pm.md', 'README.md', 'stages.README.md']
+  const prose = ['commands/at.md', 'commands/at-resume.md', 'commands/at-status.md', 'commands/at-init.md', 'agents/at-pm.md', 'README.md', 'README.zh-CN.md', 'stages.README.md']
   const hooks = [readdirSync(new URL('../hooks/', import.meta.url)).filter((f) => f.endsWith('.mjs')).map((f) => `hooks/${f}`), readdirSync(new URL('../hooks/lib/', import.meta.url)).filter((f) => f.endsWith('.mjs')).map((f) => `hooks/lib/${f}`)].flat()
   const src = hooks.map(read).join('\n')
   const labels = new Set(prose.flatMap((p) => [...read(p).matchAll(/【([^】\n]{1,20})】/g)].map((m) => m[0])))

@@ -180,7 +180,7 @@ node --test
 
 ### README
 
-- `README.md` 一份文件里英文在前、中文在后（对外先看到英文），以 `<a id="chinese"></a>` 那一行分界。改它之前先读 `tests/readme-sync.test.mjs` 各节的标题：两半的小节标题（含 `###`）要在 `HEADING_PAIRS` 里成对同序，`claude …` 命令行要中英镜像，阶段编号只准在同一行写全两个端点，「使用」一节要列全 `commands/` 下的命令，流程图的箭头数要等于阶段数。
+- README 分两份（用户 2026-12-19 定）：`README.md` 只放英文（仓库首页只显示英文），`README.zh-CN.md` 放中文；两份开头的 logo、标签一样，顶部一行互相链接，除了语言其他都一样。改它之前先读 `tests/readme-sync.test.mjs` 各节的标题：两份的小节标题（含 `###`）要在 `HEADING_PAIRS` 里成对同序，`claude …` 命令行要中英镜像，阶段编号只准在同一行写全两个端点，「使用」一节要列全 `commands/` 下的命令，流程图的箭头数要等于阶段数。
 - 排版要按 GitHub 首页 README 栏的实际宽度看（1280 视口下 823px）：表格右列写太长，会把左列挤成好几行。本地预览可用 `gh api markdown -f mode=gfm -F text=@README.md`：警示块与 mermaid 都渲染得出，但它把段内换行当硬换行（README 页面不会），所以徽章要写在同一行。
 
 ## 遗留事项

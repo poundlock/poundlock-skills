@@ -97,8 +97,7 @@ test('/poundlock:at-init 收尾提一句可以用 /poundlock:at-skills，不跑�
 })
 
 test('README 两半都说了怎么让角色用上自己装的 skill', () => {
-  const readme = read('README.md')
-  const [en, zh] = readme.split('<a id="chinese"></a>')
+  const [en, zh] = [read('README.md'), read('README.zh-CN.md')]
   assert.ok(has(zh, '要让角色用上你自己装的 skill，用 `/poundlock:at-skills` 登记给它们'))
   assert.ok(has(en, 'To let roles use skills you installed yourself, register them with `/poundlock:at-skills`'))
 })
