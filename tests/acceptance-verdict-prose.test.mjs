@@ -78,12 +78,12 @@ test('M4k：契约模板与契约格式 skill——门禁记下照现状交付�
 })
 
 test('M4k：README 两半——测试或验收没过时只有「照现状交付」被记成批准，单独发这一句也算，只对那一刻的测试报告或验收结论有效（docs/66）', () => {
-  const r = read('README.md')
-  const half = r.indexOf('<a id="chinese"></a>')
-  assert.ok(has(r.slice(half), `测试或验收没过时，只有选项「${DELIVER_LABEL}」会被门禁记成照现状交付的批准，在对话里单独发一条只写这一句的消息也算；批准只对那一刻的测试报告或验收结论有效。`))
+  const en = read('README.md')
+  const zh = read('README.zh-CN.md')
+  assert.ok(has(zh, `测试或验收没过时，只有选项「${DELIVER_LABEL}」会被门禁记成照现状交付的批准，在对话里单独发一条只写这一句的消息也算；批准只对那一刻的测试报告或验收结论有效。`))
   assert.ok(
     has(
-      r.slice(0, half),
+      en,
       `When tests or acceptance did not pass, only the option 「${DELIVER_LABEL}」 is recorded by the gates as approval to deliver as is, and a message containing just that line counts too; the approval only covers the test report or acceptance conclusion as it was at that moment.`,
     ),
   )
@@ -102,9 +102,8 @@ test('M4k 评审 F12：at-resume——门禁记下了照现状交付批准、验
       `照现状交付那一问同样：门禁记下了批准的不用重问，把「${DELIVER_LABEL}」补进 \`answer\`——批准绑着那一刻的那份结论（测试报告或验收结论），之后它改过的，推进或收口时门禁会拒，照它的出路重问。`,
     ),
   )
-  const r = read('README.md')
-  assert.ok(r.includes('    ├── approvals.jsonl  你批准过的额外返工轮与照现状交付（门禁自己记）'), '中文半')
-  assert.ok(r.includes('    ├── approvals.jsonl  extra rework rounds and deliveries as is you approved (recorded by the gates)'), '英文半')
+  assert.ok(read('README.zh-CN.md').includes('    ├── approvals.jsonl  你批准过的额外返工轮与照现状交付（门禁自己记）'), '中文半')
+  assert.ok(read('README.md').includes('    ├── approvals.jsonl  extra rework rounds and deliveries as is you approved (recorded by the gates)'), '英文半')
 })
 
 // 复核（低 5）：boot.mjs 加载失败、Node 太旧时给记录器的那两句——说它是批准记录器，返工与照现状交付都要再批一次。

@@ -183,7 +183,7 @@ test('M4h PM 红线：不是自己起的进程也不结束，要那样做先问�
 
 test('M4h README 两半「什么时候会问你」的敏感操作那一行：列上结束不是它自己起的进程', () => {
   const row = (text, head) => text.split(/\r?\n/).find((l) => l.startsWith(head)) ?? ''
-  assert.ok(row(read('README.md'), '| 敏感操作 |').includes('结束不是它自己起的进程'), row(read('README.md'), '| 敏感操作 |'))
+  assert.ok(row(read('README.zh-CN.md'), '| 敏感操作 |').includes('结束不是它自己起的进程'), row(read('README.zh-CN.md'), '| 敏感操作 |'))
   assert.ok(row(read('README.md'), '| Sensitive |').includes("killing processes it didn't start"), row(read('README.md'), '| Sensitive |'))
 })
 
@@ -370,18 +370,16 @@ test('docs/101 续跑：停在最后一段、产物齐了的，写收口标记�
 })
 
 test('docs/101 README 两半「什么时候会问你」：收口时团队记下来、还在跑的服务列出来问你；带项目文件夹名的其他进程只列不动', () => {
-  const readme = read('README.md')
-  const en = readme.indexOf('<a id="chinese"></a>')
-  assert.ok(en > 0, '前置：找不到中英分界')
-  const flat = stripWs(readme)
-  const anchor = stripWs(readme.slice(0, en)).length
-  const zh = flat.indexOf(stripWs('收口时，团队记下来、还在跑的服务，它会列出来问你要不要停；命令行里带着项目文件夹名的其他进程只列给你看，不动。'))
-  const enAt = flat.indexOf(
-    stripWs(
-      'When closing a run, it lists the services the team recorded that are still running and asks whether to stop them; ' +
-        'other processes whose command line mentions the project folder are only listed, never touched.',
+  const en = stripWs(read('README.md'))
+  const zh = stripWs(read('README.zh-CN.md'))
+  assert.ok(zh.includes(stripWs('收口时，团队记下来、还在跑的服务，它会列出来问你要不要停；命令行里带着项目文件夹名的其他进程只列给你看，不动。')), '中文那一份缺那一句')
+  assert.ok(
+    en.includes(
+      stripWs(
+        'When closing a run, it lists the services the team recorded that are still running and asks whether to stop them; ' +
+          'other processes whose command line mentions the project folder are only listed, never touched.',
+      ),
     ),
+    '英文那一份缺那一句',
   )
-  assert.ok(zh > anchor, '中文那一半缺那一句')
-  assert.ok(enAt >= 0 && enAt < anchor, '英文那一半缺那一句')
 })

@@ -48,7 +48,6 @@ test('M4j：项目经理的红线——第 1 节那一条写明推进出 S1 之�
 })
 
 test('M4j（复核 F10）：README 两半的 run 目录树列上 contract-base.json', () => {
-  const r = read('README.md')
-  assert.ok(r.includes('    ├── contract-base.json 门禁记下的契约基线：你的原话，每次改需求时验证段结论的样子'), '中文半')
-  assert.ok(r.includes("    ├── contract-base.json the gates' contract baseline: your words, and the verification conclusions at each requirement change"), '英文半')
+  assert.ok(read('README.zh-CN.md').includes('    ├── contract-base.json 门禁记下的契约基线：你的原话，每次改需求时验证段结论的样子'), '中文半')
+  assert.ok(read('README.md').includes("    ├── contract-base.json the gates' contract baseline: your words, and the verification conclusions at each requirement change"), '英文半')
 })

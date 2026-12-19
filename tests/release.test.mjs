@@ -57,10 +57,10 @@ test('第 45 条：推 tag 不触发 ci、min-node——push 只认分支', () =
 })
 
 test('第 45 条：README 两半说清每一版改了什么写在 CHANGELOG.md、每一版有对应的 tag', () => {
-  const r = read('README.md')
-  const half = r.indexOf('<a id="chinese"></a>')
-  assert.ok(r.slice(half).includes('每一版改了什么写在 [CHANGELOG.md](CHANGELOG.md)，每一版都打了对应的 tag（`v` 加版本号）。'), '中文半')
-  assert.ok(r.slice(0, half).includes('What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and every version has a matching tag (`v` plus the version number).'), '英文半')
+  const en = read('README.md')
+  const zh = read('README.zh-CN.md')
+  assert.ok(zh.includes('每一版改了什么写在 [CHANGELOG.md](CHANGELOG.md)，每一版都打了对应的 tag（`v` 加版本号）。'), '中文半')
+  assert.ok(en.includes('What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and every version has a matching tag (`v` plus the version number).'), '英文半')
 })
 
 // ---- 复核修订：打 tag 的认法与补打（scripts/tag-release.mjs）----

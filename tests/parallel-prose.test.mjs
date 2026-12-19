@@ -90,8 +90,7 @@ test('五个开发角色的「在微调里」都带认领冲突那一句（五�
 test('项目经理正文：微调不写 current-run、几个会话可以各跑一趟；README 两半说得出并行与放弃', () => {
   const pm = read('agents/at-pm.md')
   assert.ok(pm.includes('微调不写 `current-run`'))
-  const readme = read('README.md')
-  const [en, zh] = readme.split('<a id="chinese"></a>')
+  const [en, zh] = [read('README.md'), read('README.zh-CN.md')]
   assert.ok(zh.includes('几个会话可以同时各跑一趟微调') && zh.includes('「放弃这一趟」'))
   assert.ok(en.includes('several sessions') && en.includes('abandon'))
 })

@@ -8,8 +8,7 @@ import { readFileSync } from 'node:fs'
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').split(/\r?\n/).join('\n')
 const stripWs = (s) => s.replace(/\s+/g, '')
 const has = (text, sentence) => stripWs(text).includes(stripWs(sentence))
-const README = read('README.md')
-const [EN, ZH] = [README.slice(0, README.indexOf('<a id="chinese"></a>')), README.slice(README.indexOf('<a id="chinese"></a>'))]
+const [EN, ZH] = [read('README.md'), read('README.zh-CN.md')]
 const section = (text, head) => text.slice(text.indexOf(head), text.indexOf('\n## ', text.indexOf(head) + head.length))
 
 // ---- 第 36 条 ----
