@@ -1,4 +1,4 @@
-// wellyard-managed: check-commit v3 sha256:bc792276ad78cd06386125f83758488ee68a4bfaca95f2ab9ea27b10a9dcf7cf
+// wellyard-managed: check-commit v4 sha256:ab3b0925e92de45e5e087c17264acdad643f3cecd27f70fa8e3abc02141af718
 // Commit check for the main repo and component repos: no single file over 20MB, and gitleaks scans the staged changes for secrets; the main repo also only takes docs and the manifest.
 // /wellyard:init writes it into each repo's .githooks/, and the pre-commit next to it calls it: node check-commit.mjs <main|component> <repo root>.
 // Standalone script: only Node built-in modules, no file of the plugin is referenced (it does not run from the plugin directory).
@@ -164,8 +164,9 @@ const TEXT = {
 const say = () => TEXT[hookLanguage(process.env)];
 
 // The main repo only takes these: these files in the root, and everything under these directories. Paths use /, relative to the repo root.
-// .gitleaksignore is taken too: when a suspected secret is found, the how-to line tells the user to record the confirmed non-secrets in it
-export const MAIN_ALLOWED_FILES = ['README.md', 'CLAUDE.md', 'workspace.json', '.gitignore', '.gitattributes', '.gitleaksignore'];
+// .gitleaksignore is taken too: when a suspected secret is found, the how-to line tells the user to record the confirmed non-secrets in it.
+// README.<lang>.md is the README in the product's second public language (one per language code the plugin knows), next to README.md in the primary one
+export const MAIN_ALLOWED_FILES = ['README.md', 'README.zh-CN.md', 'README.en.md', 'CLAUDE.md', 'workspace.json', '.gitignore', '.gitattributes', '.gitleaksignore'];
 export const MAIN_ALLOWED_DIRS = ['.githooks/', '.claude/', 'docs/', 'design/'];
 // The limit for a single file, by the byte count of the staged content
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
